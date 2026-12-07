@@ -19,6 +19,10 @@ class GudangMainPage extends StatefulWidget {
 
 class _GudangMainPageState extends State<GudangMainPage> {
   late int _currentIndex;
+  final GlobalKey<GudangDashboardTabState> _dashboardKey = GlobalKey<GudangDashboardTabState>();
+  final GlobalKey<GudangStockTabState> _stockKey = GlobalKey<GudangStockTabState>();
+  final GlobalKey<GudangInboundTabState> _inboundKey = GlobalKey<GudangInboundTabState>();
+  final GlobalKey<GudangManageStockTabState> _manageStockKey = GlobalKey<GudangManageStockTabState>();
 
   @override
   void initState() {
@@ -26,10 +30,26 @@ class _GudangMainPageState extends State<GudangMainPage> {
     _currentIndex = widget.initialIndex;
   }
 
+  void _syncAllStockTabs() {
+    _dashboardKey.currentState?.reload();
+    _stockKey.currentState?.reload();
+    _inboundKey.currentState?.reload();
+  }
+
   void _onTabTapped(int index) {
+    if (_currentIndex == index) return;
     setState(() {
       _currentIndex = index;
     });
+    if (index == 0) {
+      _dashboardKey.currentState?.reload();
+    } else if (index == 1) {
+      _stockKey.currentState?.reload();
+    } else if (index == 2) {
+      _inboundKey.currentState?.reload();
+    } else if (index == 3) {
+      _manageStockKey.currentState?.reload();
+    }
   }
 
   void _confirmLogout() {
@@ -82,10 +102,10 @@ class _GudangMainPageState extends State<GudangMainPage> {
       body: IndexedStack(
         index: _currentIndex,
         children: [
-          GudangDashboardTab(onNavigateTab: _onTabTapped),
-          const GudangStockTab(),
-          const GudangInboundTab(),
-          const GudangManageStockTab(),
+          GudangDashboardTab(key: _dashboardKey, onNavigateTab: _onTabTapped),
+          GudangStockTab(key: _stockKey),
+          GudangInboundTab(key: _inboundKey),
+          GudangManageStockTab(key: _manageStockKey, onStockChanged: _syncAllStockTabs),
           const GudangSuppliersTab(),
         ],
       ),

@@ -13,10 +13,10 @@ class GudangStockTab extends StatefulWidget {
   const GudangStockTab({super.key});
 
   @override
-  State<GudangStockTab> createState() => _GudangStockTabState();
+  GudangStockTabState createState() => GudangStockTabState();
 }
 
-class _GudangStockTabState extends State<GudangStockTab> {
+class GudangStockTabState extends State<GudangStockTab> {
   final GudangService _gudangService = GudangService();
   final TextEditingController _searchController = TextEditingController();
 
@@ -25,6 +25,10 @@ class _GudangStockTabState extends State<GudangStockTab> {
   String _selectedCategory = 'Semua';
   bool _isLoading = true;
   String _stockFilter = 'ALL'; // 'ALL', 'LOW', 'OUT'
+
+  Future<void> reload() async {
+    await _loadData(silent: true);
+  }
 
   @override
   void initState() {
@@ -38,8 +42,10 @@ class _GudangStockTabState extends State<GudangStockTab> {
     super.dispose();
   }
 
-  Future<void> _loadData() async {
-    setState(() => _isLoading = true);
+  Future<void> _loadData({bool silent = false}) async {
+    if (!silent) {
+      setState(() => _isLoading = true);
+    }
     final prods = await _gudangService.getProducts();
     prods.sort((a, b) => b.id.compareTo(a.id));
 
@@ -337,7 +343,7 @@ class _GudangStockTabState extends State<GudangStockTab> {
                     ChoiceChip(
                       showCheckmark: false,
                       label: Text(
-                        'Kritis (< 5) ($lowCount)',
+                        'Rendah ($lowCount)',
                         style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
                       ),
                       selected: _stockFilter == 'LOW',

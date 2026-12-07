@@ -4,6 +4,7 @@ import '../../models/member.dart';
 import '../../models/product.dart';
 import '../../models/qris_response.dart';
 import '../../services/pos_service.dart';
+import '../admin/widgets/member_form_dialog.dart';
 import 'widgets/cash_payment_bottom_sheet.dart';
 import 'widgets/pos_cart_bottom_sheet.dart';
 import 'widgets/pos_checkout_bar.dart';
@@ -329,6 +330,18 @@ class PosPageState extends State<PosPage> {
     );
   }
 
+  void _openAddMemberDialog() {
+    MemberFormDialog.show(
+      context,
+      primaryColor: const Color(0xFFD32F2F),
+      onSaved: () {},
+      onMemberSaved: (newMember) {
+        if (!mounted) return;
+        setState(() => _selectedMember = newMember);
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final total = _cartTotal;
@@ -358,6 +371,11 @@ class PosPageState extends State<PosPage> {
                 );
               },
             ),
+          IconButton(
+            tooltip: 'Tambah Member Baru',
+            icon: const Icon(Icons.person_add_alt_1_rounded),
+            onPressed: _openAddMemberDialog,
+          ),
           IconButton(
             tooltip: 'Tutup Kasir / Closing Shift',
             icon: const Icon(Icons.storefront_rounded),

@@ -9,6 +9,7 @@ class Product {
   final int purchasePrice;
   final int minimumStock;
   final String? imagePath;
+  final int? supplierId;
 
   Product({
     required this.id,
@@ -21,10 +22,11 @@ class Product {
     this.purchasePrice = 0,
     this.minimumStock = 5,
     this.imagePath,
+    this.supplierId,
   });
 
   bool get isOutOfStock => stock <= 0;
-  bool get isLowStock => stock > 0 && stock < 5;
+  bool get isLowStock => stock > 0 && stock <= minimumStock;
 
   Product copyWith({
     int? id,
@@ -37,6 +39,7 @@ class Product {
     int? purchasePrice,
     int? minimumStock,
     String? imagePath,
+    int? supplierId,
   }) {
     return Product(
       id: id ?? this.id,
@@ -49,10 +52,12 @@ class Product {
       purchasePrice: purchasePrice ?? this.purchasePrice,
       minimumStock: minimumStock ?? this.minimumStock,
       imagePath: imagePath ?? this.imagePath,
+      supplierId: supplierId ?? this.supplierId,
     );
   }
 
   factory Product.fromJson(Map<String, dynamic> json) {
+    final rawSupplierId = json['supplier_id'] ?? json['supplierId'];
     return Product(
       id: json['id'] is int ? json['id'] : (int.tryParse(json['id']?.toString() ?? '0') ?? 0),
       name: json['name']?.toString() ?? 'Produk Tanpa Nama',
@@ -82,6 +87,9 @@ class Product {
               ? json['minimum_stock']
               : (int.tryParse(json['minimumStock']?.toString() ?? json['minimum_stock']?.toString() ?? '5') ?? 5)),
       imagePath: json['imagePath']?.toString() ?? json['image_path']?.toString(),
+      supplierId: rawSupplierId is int
+          ? rawSupplierId
+          : (rawSupplierId != null ? int.tryParse(rawSupplierId.toString()) : null),
     );
   }
 
@@ -97,6 +105,7 @@ class Product {
       'purchasePrice': purchasePrice,
       'minimumStock': minimumStock,
       'imagePath': imagePath,
+      'supplier_id': supplierId,
     };
   }
 }

@@ -72,7 +72,7 @@ class GudangService {
         'stock': product.stock,
         'minimum_stock': product.minimumStock,
         'user_id': currentUserId,
-        if (supplierId != null) 'supplier_id': supplierId,
+        'supplier_id': ?supplierId,
         if (imageUrl != null && imageUrl.isNotEmpty) 'image_url': imageUrl,
         if (imageBase64 != null && imageBase64.isNotEmpty) 'image_base64': imageBase64,
       };
@@ -218,6 +218,15 @@ class GudangService {
     }
   }
 
+  Map<String, dynamic> _tryDecodeMap(String body) {
+    try {
+      final decoded = json.decode(body);
+      if (decoded is Map<String, dynamic>) return decoded;
+      if (decoded is Map) return Map<String, dynamic>.from(decoded);
+    } catch (_) {}
+    return {};
+  }
+
   /// Mencatat barang masuk (Stock In / Pasokan) dan menambah stok produk
   Future<Map<String, dynamic>> recordStockIn({
     required Product product,
@@ -231,7 +240,7 @@ class GudangService {
       final uri = Uri.parse('$gudangBaseUrl/products/${product.id}/stock-in');
       final payload = <String, dynamic>{
         'quantity': quantity,
-        if (supplierId != null) 'supplier_id': supplierId,
+        'supplier_id': ?supplierId,
         if (referenceNo != null && referenceNo.trim().isNotEmpty) 'reference_no': referenceNo.trim(),
         if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
         'user_id': currentUserId,
@@ -241,10 +250,10 @@ class GudangService {
         uri,
         headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
         body: json.encode(payload),
-      ).timeout(const Duration(seconds: 10));
+      ).timeout(const Duration(seconds: 12));
 
-      final data = json.decode(response.body);
-      if (response.statusCode == 200 || response.statusCode == 201) {
+      final data = _tryDecodeMap(response.body);
+      if ((response.statusCode == 200 || response.statusCode == 201) && data['success'] == true) {
         return {
           'success': true,
           'message': data['message'] ?? 'Stok masuk berhasil dicatat',
@@ -253,15 +262,147 @@ class GudangService {
       } else {
         return {
           'success': false,
-          'message': data['message'] ?? 'Gagal mencatat stok masuk',
+          'message': data['message'] ?? 'Gagal mencatat stok masuk (HTTP ${response.statusCode})',
         };
       }
     } catch (e) {
       debugPrint('GudangService recordStockIn error: $e');
       return {
         'success': false,
-        'message': 'Koneksi ke server bermasalah: $e',
+        'message': 'Koneksi ke server bermasalah. Periksa jaringan Anda.',
       };
+    }
+  }
+
+  /// Mencatat stok masuk masal (Batch Stock In) - 1 surat jalan untuk banyak produk sekaligus
+  Future<Map<String, dynamic>> batchStockIn({
+    int? supplierId,
+    String? referenceNo,
+    String? note,
+    required List<Map<String, dynamic>> items,
+  }) async {
+    try {
+      final currentUserId = AuthService().currentUser?.id ?? 1;
+      final uri = Uri.parse('$gudangBaseUrl/products/batch-stock-in');
+      final payload = <String, dynamic>{
+        'supplier_id': ?supplierId,
+        if (referenceNo != null && referenceNo.trim().isNotEmpty) 'reference_no': referenceNo.trim(),
+        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+        'user_id': currentUserId,
+        'items': items,
+      };
+
+      final response = await http.post(
+        uri,
+        headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+        body: json.encode(payload),
+      ).timeout(const Duration(seconds: 15));
+
+      final data = _tryDecodeMap(response.body);
+      if ((response.statusCode == 200 || response.statusCode == 201) && data['success'] == true) {
+        return {
+          'success': true,
+          'message': data['message'] ?? 'Stok masuk masal berhasil disimpan',
+          'total_items': data['total_items'] ?? items.length,
+          'total_units': data['total_units'] ?? 0,
+        };
+      } else {
+        return {
+          'success': false,
+          'message': data['message'] ?? 'Gagal menyimpan stok masuk masal (HTTP ${response.statusCode})',
+        };
+      }
+    } catch (e) {
+      debugPrint('GudangService batchStockIn error: $e');
+      return {
+        'success': false,
+        'message': 'Koneksi ke server bermasalah. Periksa jaringan Anda.',
+      };
+    }
+  }
+
+  /// Mencatat barang keluar / retur masal (Batch Stock Out) dengan validasi ketat supplier & stok fisik
+  Future<Map<String, dynamic>> batchStockOut({
+    int? supplierId,
+    String? referenceNo,
+    required String note,
+    required List<Map<String, dynamic>> items,
+  }) async {
+    try {
+      final currentUserId = AuthService().currentUser?.id ?? 1;
+      final uri = Uri.parse('$gudangBaseUrl/products/batch-stock-out');
+      final payload = <String, dynamic>{
+        'supplier_id': ?supplierId,
+        if (referenceNo != null && referenceNo.trim().isNotEmpty) 'reference_no': referenceNo.trim(),
+        'note': note.trim(),
+        'user_id': currentUserId,
+        'items': items,
+      };
+
+      final response = await http.post(
+        uri,
+        headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+        body: json.encode(payload),
+      ).timeout(const Duration(seconds: 15));
+
+      final data = _tryDecodeMap(response.body);
+      if ((response.statusCode == 200 || response.statusCode == 201) && data['success'] == true) {
+        return {
+          'success': true,
+          'message': data['message'] ?? 'Pengeluaran / retur masal berhasil disimpan',
+          'total_items': data['total_items'] ?? items.length,
+          'total_units': data['total_units'] ?? 0,
+        };
+      } else {
+        return {
+          'success': false,
+          'message': data['message'] ?? 'Gagal menyimpan retur masal (HTTP ${response.statusCode})',
+        };
+      }
+    } catch (e) {
+      debugPrint('GudangService batchStockOut error: $e');
+      return {
+        'success': false,
+        'message': 'Koneksi ke server bermasalah. Periksa jaringan Anda.',
+      };
+    }
+  }
+
+  /// Cek batas retur per produk terhadap 1 supplier secara batch dalam 1 request
+  Future<Map<int, Map<String, dynamic>>> getBatchSupplierLimits({
+    required int supplierId,
+    required List<int> productIds,
+  }) async {
+    if (productIds.isEmpty) return {};
+    try {
+      final uri = Uri.parse('$gudangBaseUrl/products/batch-suppliers');
+      final response = await http.post(
+        uri,
+        headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+        body: json.encode({
+          'supplier_id': supplierId,
+          'product_ids': productIds,
+        }),
+      ).timeout(const Duration(seconds: 10));
+
+      if (response.statusCode == 200) {
+        final decoded = _tryDecodeMap(response.body);
+        if (decoded['success'] == true && decoded['data'] is Map) {
+          final rawMap = decoded['data'] as Map;
+          final result = <int, Map<String, dynamic>>{};
+          rawMap.forEach((key, value) {
+            final pid = int.tryParse(key.toString());
+            if (pid != null && value is Map) {
+              result[pid] = Map<String, dynamic>.from(value);
+            }
+          });
+          return result;
+        }
+      }
+      return {};
+    } catch (e) {
+      debugPrint('GudangService getBatchSupplierLimits error: $e');
+      return {};
     }
   }
 
@@ -278,7 +419,7 @@ class GudangService {
       final uri = Uri.parse('$gudangBaseUrl/products/${product.id}/stock-out');
       final payload = <String, dynamic>{
         'quantity': quantity,
-        if (supplierId != null) 'supplier_id': supplierId,
+        'supplier_id': ?supplierId,
         if (referenceNo != null && referenceNo.trim().isNotEmpty) 'reference_no': referenceNo.trim(),
         'note': note.trim(),
         'user_id': currentUserId,
@@ -288,10 +429,10 @@ class GudangService {
         uri,
         headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
         body: json.encode(payload),
-      ).timeout(const Duration(seconds: 10));
+      ).timeout(const Duration(seconds: 12));
 
-      final data = json.decode(response.body);
-      if (response.statusCode == 200 || response.statusCode == 201) {
+      final data = _tryDecodeMap(response.body);
+      if ((response.statusCode == 200 || response.statusCode == 201) && data['success'] == true) {
         return {
           'success': true,
           'message': data['message'] ?? 'Barang keluar berhasil dicatat',
@@ -300,14 +441,14 @@ class GudangService {
       } else {
         return {
           'success': false,
-          'message': data['message'] ?? 'Gagal mencatat barang keluar',
+          'message': data['message'] ?? 'Gagal mencatat barang keluar (HTTP ${response.statusCode})',
         };
       }
     } catch (e) {
       debugPrint('GudangService recordStockOut error: $e');
       return {
         'success': false,
-        'message': 'Koneksi ke server bermasalah: $e',
+        'message': 'Koneksi ke server bermasalah. Periksa jaringan Anda.',
       };
     }
   }

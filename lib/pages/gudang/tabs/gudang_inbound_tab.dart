@@ -9,16 +9,20 @@ class GudangInboundTab extends StatefulWidget {
   const GudangInboundTab({super.key});
 
   @override
-  State<GudangInboundTab> createState() => _GudangInboundTabState();
+  GudangInboundTabState createState() => GudangInboundTabState();
 }
 
-class _GudangInboundTabState extends State<GudangInboundTab> {
+class GudangInboundTabState extends State<GudangInboundTab> {
   final GudangService _gudangService = GudangService();
   List<StockMovement> _movements = [];
   bool _isLoading = true;
   String _selectedType = 'ALL'; // 'ALL', 'IN', 'OUT', 'ADJUST'
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
+
+  Future<void> reload() async {
+    await _loadMovements(silent: true);
+  }
 
   @override
   void initState() {
@@ -32,8 +36,10 @@ class _GudangInboundTabState extends State<GudangInboundTab> {
     super.dispose();
   }
 
-  Future<void> _loadMovements() async {
-    setState(() => _isLoading = true);
+  Future<void> _loadMovements({bool silent = false}) async {
+    if (!silent) {
+      setState(() => _isLoading = true);
+    }
     final moves = await _gudangService.getStockMovements();
     if (mounted) {
       setState(() {

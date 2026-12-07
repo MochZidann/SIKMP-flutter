@@ -6,6 +6,7 @@ import '../../core/widgets/header_curve_clipper.dart';
 import '../../models/sale_record.dart';
 import '../../services/auth_service.dart';
 import '../../services/pos_service.dart';
+import '../admin/widgets/member_form_dialog.dart';
 import '../login_page.dart';
 import '../pos/widgets/pos_closing_sheet.dart';
 
@@ -175,6 +176,15 @@ class DashboardTabState extends State<DashboardTab> {
         foregroundColor: Colors.white,
         title: const AppTopBarTitle(roleName: 'Kasir'),
         actions: [
+          IconButton(
+            tooltip: 'Tambah Member Baru',
+            icon: const Icon(Icons.person_add_alt_1_rounded),
+            onPressed: () => MemberFormDialog.show(
+              context,
+              primaryColor: const Color(0xFFD32F2F),
+              onSaved: () {},
+            ),
+          ),
           IconButton(
             tooltip: 'Tutup Kasir / Closing Shift',
             icon: const Icon(Icons.storefront_rounded),

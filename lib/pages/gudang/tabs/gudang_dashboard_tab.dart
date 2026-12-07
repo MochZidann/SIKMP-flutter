@@ -19,13 +19,17 @@ class GudangDashboardTab extends StatefulWidget {
   const GudangDashboardTab({super.key, this.onNavigateTab});
 
   @override
-  State<GudangDashboardTab> createState() => _GudangDashboardTabState();
+  GudangDashboardTabState createState() => GudangDashboardTabState();
 }
 
-class _GudangDashboardTabState extends State<GudangDashboardTab> {
+class GudangDashboardTabState extends State<GudangDashboardTab> {
   final GudangService _gudangService = GudangService();
   bool _isLoading = true;
   Map<String, dynamic> _stats = {};
+
+  Future<void> reload() async {
+    await _loadDashboardData(silent: true);
+  }
 
   @override
   void initState() {
@@ -33,8 +37,10 @@ class _GudangDashboardTabState extends State<GudangDashboardTab> {
     _loadDashboardData();
   }
 
-  Future<void> _loadDashboardData() async {
-    setState(() => _isLoading = true);
+  Future<void> _loadDashboardData({bool silent = false}) async {
+    if (!silent) {
+      setState(() => _isLoading = true);
+    }
     final stats = await _gudangService.getInventoryStats();
     if (mounted) {
       setState(() {

@@ -5,6 +5,7 @@ import '../../core/widgets/app_top_bar_title.dart';
 import '../../core/widgets/empty_data_view.dart';
 import '../../models/sale_return.dart';
 import '../../services/return_service.dart';
+import '../admin/widgets/member_form_dialog.dart';
 import '../pos/widgets/pos_closing_sheet.dart';
 import '../pos/widgets/return_detail_sheet.dart';
 import '../pos/widgets/return_form_sheet.dart';
@@ -84,6 +85,15 @@ class ReturTabState extends State<ReturTab> {
         foregroundColor: Colors.white,
         title: const AppTopBarTitle(roleName: 'Kasir'),
         actions: [
+          IconButton(
+            tooltip: 'Tambah Member Baru',
+            icon: const Icon(Icons.person_add_alt_1_rounded),
+            onPressed: () => MemberFormDialog.show(
+              context,
+              primaryColor: const Color(0xFFD32F2F),
+              onSaved: () {},
+            ),
+          ),
           IconButton(
             tooltip: 'Tutup Kasir / Closing Shift',
             icon: const Icon(Icons.storefront_rounded),

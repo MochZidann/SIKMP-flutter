@@ -87,6 +87,14 @@ class _StockOutDialogState extends State<StockOutDialog> {
     }
   }
 
+  ProductSupplierItem? get _selectedSupplierObj {
+    if (_selectedSupplierId == null) return null;
+    for (final s in _suppliers) {
+      if (s.id == _selectedSupplierId) return s;
+    }
+    return null;
+  }
+
   int get _maxStockOutQty {
     if (_selectedSupplierId != null) {
       return min(widget.product.stock, _selectedSupplierLimit);
@@ -94,7 +102,18 @@ class _StockOutDialogState extends State<StockOutDialog> {
     return widget.product.stock;
   }
 
+  void _incrementQty(int delta) {
+    final maxAllowed = _maxStockOutQty;
+    if (maxAllowed <= 0) return;
+    final current = int.tryParse(_qtyController.text.trim()) ?? 0;
+    final next = (current + delta).clamp(1, maxAllowed);
+    setState(() {
+      _qtyController.text = next.toString();
+    });
+  }
+
   Future<void> _submit() async {
+    if (_isSubmitting) return;
     if (!_formKey.currentState!.validate()) return;
 
     final qty = int.tryParse(_qtyController.text.trim());
@@ -386,6 +405,53 @@ class _StockOutDialogState extends State<StockOutDialog> {
                             });
                           },
                         ),
+                  if (!_isLoadingSuppliers && _selectedSupplierObj != null) ...[
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: _selectedSupplierLimit > 0
+                            ? const Color(0xFFFFF1F2)
+                            : const Color(0xFFFEF3C7),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: _selectedSupplierLimit > 0
+                              ? const Color(0xFFFECDD3)
+                              : const Color(0xFFFDE68A),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            _selectedSupplierLimit > 0
+                                ? Icons.info_outline_rounded
+                                : Icons.warning_amber_rounded,
+                            size: 14,
+                            color: _selectedSupplierLimit > 0
+                                ? primaryRose
+                                : const Color(0xFFB45309),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              _selectedSupplierLimit <= 0
+                                  ? 'Sisa pasokan rekanan ini 0 unit. Pilih rekanan lain atau Tanpa Supplier.'
+                                  : 'Sisa pasokan: $_selectedSupplierLimit unit'
+                                      '${_selectedSupplierObj!.lastInDate != null ? ' • Terakhir: ${_selectedSupplierObj!.lastInDate}' : ''}'
+                                      '${_selectedSupplierObj!.lastRef != null && _selectedSupplierObj!.lastRef!.isNotEmpty ? ' (Ref: ${_selectedSupplierObj!.lastRef})' : ''}',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: _selectedSupplierLimit > 0
+                                    ? const Color(0xFF9F1239)
+                                    : const Color(0xFF92400E),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 14),
 
                   // ── ROW: JUMLAH KELUAR & NO. SURAT RETUR ──────────────
@@ -468,6 +534,68 @@ class _StockOutDialogState extends State<StockOutDialog> {
                               ),
                             ),
                           ],
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              for (final inc in [1, 5]) ...[
+                                InkWell(
+                                  onTap: _maxStockOutQty > 0 ? () => _incrementQty(inc) : null,
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFFFF1F2),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: const Color(0xFFFECDD3)),
+                                    ),
+                                    child: Text(
+                                      '+$inc',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color: primaryRose,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 5),
+                              ],
+                              InkWell(
+                                onTap: _maxStockOutQty > 0
+                                    ? () => setState(() => _qtyController.text = _maxStockOutQty.toString())
+                                    : null,
+                                borderRadius: BorderRadius.circular(8),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFFF1F2),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: const Color(0xFFFECDD3)),
+                                  ),
+                                  child: const Text(
+                                    'Maks',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: primaryRose,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  '→ ${max(0, widget.product.stock - currentTypedQty)} unit',
+                                  textAlign: TextAlign.right,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: primaryRose,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ],
                       );
 
@@ -607,7 +735,7 @@ class _StockOutDialogState extends State<StockOutDialog> {
                       ),
                       const SizedBox(width: 10),
                       ElevatedButton(
-                        onPressed: (_isSubmitting || widget.product.stock <= 0) ? null : _submit,
+                        onPressed: (_isSubmitting || _isLoadingSuppliers || _maxStockOutQty <= 0) ? null : _submit,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: primaryRose,
                           foregroundColor: Colors.white,

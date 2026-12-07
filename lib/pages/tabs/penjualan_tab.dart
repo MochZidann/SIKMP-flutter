@@ -6,6 +6,7 @@ import '../../core/widgets/app_top_bar_title.dart';
 import '../../models/sale_record.dart';
 import '../../services/auth_service.dart';
 import '../../services/pos_service.dart';
+import '../admin/widgets/member_form_dialog.dart';
 
 class PenjualanTab extends StatefulWidget {
   const PenjualanTab({super.key});
@@ -470,6 +471,15 @@ class PenjualanTabState extends State<PenjualanTab> {
         foregroundColor: Colors.white,
         title: const AppTopBarTitle(roleName: 'Kasir'),
         actions: [
+          IconButton(
+            tooltip: 'Tambah Member Baru',
+            icon: const Icon(Icons.person_add_alt_1_rounded),
+            onPressed: () => MemberFormDialog.show(
+              context,
+              primaryColor: const Color(0xFFD32F2F),
+              onSaved: () {},
+            ),
+          ),
           // ── MENU FILTER TANGGAL & WAKTU DI NAVBAR KANAN ATAS ──
           PopupMenuButton<String>(
             tooltip: 'Filter Tanggal & Jam Penjualan',

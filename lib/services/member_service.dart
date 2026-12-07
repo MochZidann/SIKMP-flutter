@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../core/config/api_config.dart';
 import '../models/member.dart';
+import 'auth_service.dart';
 
 class MemberService {
   static final MemberService _instance = MemberService._internal();
@@ -40,19 +41,25 @@ class MemberService {
     String? phone,
     String? address,
     int points = 0,
+    int? userId,
   }) async {
     try {
       final uri = Uri.parse(baseUrl);
-      final body = {
+      final actorId = userId ?? AuthService().currentUser?.id;
+      final body = <String, dynamic>{
         'name': name.trim(),
         if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
         if (address != null && address.trim().isNotEmpty) 'address': address.trim(),
         'points': points,
+        'user_id': ?actorId,
       };
 
       final response = await http.post(
         uri,
-        headers: {'Content-Type': 'application/json'},
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
         body: json.encode(body),
       ).timeout(const Duration(seconds: 10));
 

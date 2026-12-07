@@ -5,6 +5,7 @@ import '../../core/widgets/app_top_bar_title.dart';
 import '../../core/widgets/product_image_widget.dart';
 import '../../models/product.dart';
 import '../../services/pos_service.dart';
+import '../admin/widgets/member_form_dialog.dart';
 
 class ProdukTab extends StatefulWidget {
   final Function(Product)? onAddToCart;
@@ -107,7 +108,19 @@ class ProdukTabState extends State<ProdukTab> {
       appBar: AppBar(
         backgroundColor: const Color(0xFFD32F2F),
         elevation: 0,
+        foregroundColor: Colors.white,
         title: const AppTopBarTitle(roleName: 'Kasir'),
+        actions: [
+          IconButton(
+            tooltip: 'Tambah Member Baru',
+            icon: const Icon(Icons.person_add_alt_1_rounded),
+            onPressed: () => MemberFormDialog.show(
+              context,
+              primaryColor: const Color(0xFFD32F2F),
+              onSaved: () {},
+            ),
+          ),
+        ],
       ),
       body: Column(
       children: [

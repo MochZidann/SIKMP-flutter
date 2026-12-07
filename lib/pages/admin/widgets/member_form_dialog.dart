@@ -5,27 +5,31 @@ import '../../../services/member_service.dart';
 class MemberFormDialog extends StatefulWidget {
   final Member? member; // Jika null -> Tambah Baru, Jika tidak null -> Edit
   final VoidCallback onSaved;
+  final Function(Member member)? onMemberSaved;
   final Color primaryColor;
 
   const MemberFormDialog({
     super.key,
     this.member,
     required this.onSaved,
+    this.onMemberSaved,
     this.primaryColor = const Color(0xFFE65100),
   });
 
-  static Future<void> show(
+  static Future<Member?> show(
     BuildContext context, {
     Member? member,
     required VoidCallback onSaved,
+    Function(Member member)? onMemberSaved,
     Color primaryColor = const Color(0xFFE65100),
   }) {
-    return showDialog(
+    return showDialog<Member?>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => MemberFormDialog(
         member: member,
         onSaved: onSaved,
+        onMemberSaved: onMemberSaved,
         primaryColor: primaryColor,
       ),
     );
@@ -87,8 +91,12 @@ class _MemberFormDialogState extends State<MemberFormDialog> {
     if (mounted) {
       setState(() => _isLoading = false);
       if (result['success'] == true) {
-        Navigator.pop(context);
+        final savedMember = result['member'] as Member?;
+        Navigator.pop(context, savedMember);
         widget.onSaved();
+        if (savedMember != null) {
+          widget.onMemberSaved?.call(savedMember);
+        }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(result['message'] ?? (_isEdit ? 'Data anggota berhasil diperbarui' : 'Anggota baru berhasil ditambahkan')),

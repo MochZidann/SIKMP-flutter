@@ -63,8 +63,13 @@ class _StockInDialogState extends State<StockInDialog> {
     try {
       final list = await SupplierService().getSuppliers();
       if (mounted) {
+        final defaultId = widget.product.supplierId;
+        final hasDefault = defaultId != null && list.any((s) => s.id == defaultId);
         setState(() {
           _suppliers = list;
+          if (hasDefault) {
+            _selectedSupplierId = defaultId;
+          }
           _isLoadingSuppliers = false;
         });
       }
@@ -75,7 +80,16 @@ class _StockInDialogState extends State<StockInDialog> {
     }
   }
 
+  void _incrementQty(int delta) {
+    final current = int.tryParse(_qtyController.text.trim()) ?? 0;
+    final next = (current + delta).clamp(1, 100000);
+    setState(() {
+      _qtyController.text = next.toString();
+    });
+  }
+
   Future<void> _submit() async {
+    if (_isSubmitting) return;
     if (!_formKey.currentState!.validate()) return;
 
     final qty = int.tryParse(_qtyController.text.trim());
@@ -224,6 +238,7 @@ class _StockInDialogState extends State<StockInDialog> {
                   ),
                   const SizedBox(height: 6),
                   DropdownButtonFormField<int?>(
+                    key: ValueKey('in_supplier_$_selectedSupplierId'),
                     initialValue: _selectedSupplierId,
                     isExpanded: true,
                     style: const TextStyle(fontSize: 13.5, color: Color(0xFF1F2937)),
@@ -296,6 +311,7 @@ class _StockInDialogState extends State<StockInDialog> {
                             controller: _qtyController,
                             keyboardType: TextInputType.number,
                             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                            onChanged: (_) => setState(() {}),
                             decoration: InputDecoration(
                               hintText: '0',
                               contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -316,8 +332,49 @@ class _StockInDialogState extends State<StockInDialog> {
                               if (v == null || v.trim().isEmpty) return 'Wajib diisi';
                               final n = int.tryParse(v.trim());
                               if (n == null || n <= 0) return 'Min 1';
+                              if (n > 100000) return 'Maks 100.000';
                               return null;
                             },
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              for (final inc in [5, 10, 25]) ...[
+                                InkWell(
+                                  onTap: () => _incrementQty(inc),
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFECFDF5),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: const Color(0xFFA7F3D0)),
+                                    ),
+                                    child: Text(
+                                      '+$inc',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color: primaryGreen,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 5),
+                              ],
+                              Expanded(
+                                child: Text(
+                                  '→ ${widget.product.stock + (int.tryParse(_qtyController.text.trim()) ?? 0)} unit',
+                                  textAlign: TextAlign.right,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: primaryGreen,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       );
