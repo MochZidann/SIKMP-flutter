@@ -52,6 +52,160 @@ class _GudangMainPageState extends State<GudangMainPage> {
     }
   }
 
+  Widget _buildInboundDateTimeFilterMenu() {
+    final inbound = _inboundKey.currentState;
+    final hasActive = inbound?.hasActiveDateTimeFilter ?? false;
+    final isToday = inbound?.isFilterTodayOnly ?? false;
+    final isAll = inbound?.isFilterAllDates ?? true;
+
+    return PopupMenuButton<String>(
+      tooltip: 'Filter Tanggal & Jam Mutasi',
+      color: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      icon: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          const Icon(Icons.filter_alt_outlined, color: Colors.white),
+          if (hasActive)
+            Positioned(
+              right: -2,
+              top: -2,
+              child: Container(
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(
+                  color: Colors.amberAccent,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: const Color(0xFFE65100), width: 1.5),
+                ),
+              ),
+            ),
+        ],
+      ),
+      onSelected: (val) {
+        final state = _inboundKey.currentState;
+        if (state == null) return;
+        if (val == 'combined') {
+          state.pickDateTimeFilterCombined();
+        } else if (val == 'date') {
+          state.pickDateFilter();
+        } else if (val == 'time') {
+          state.pickTimeFilter();
+        } else if (val == 'today') {
+          state.setTodayFilter();
+        } else if (val == 'all' || val == 'reset') {
+          state.resetDateTimeFilter();
+        }
+      },
+      itemBuilder: (ctx) => [
+        const PopupMenuItem(
+          value: 'combined',
+          child: Row(
+            children: [
+              Icon(Icons.event_available_rounded, color: Color(0xFFE65100), size: 22),
+              SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Pilih Tanggal & Jam (1 Alur)',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    ),
+                    Text(
+                      'DatePicker -> TimePicker berurutan',
+                      style: TextStyle(fontSize: 11, color: Colors.grey),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const PopupMenuDivider(),
+        const PopupMenuItem(
+          value: 'date',
+          child: Row(
+            children: [
+              Icon(Icons.calendar_month_rounded, color: Color(0xFF1976D2), size: 20),
+              SizedBox(width: 12),
+              Text('Pilih Tanggal Saja (DatePicker)', style: TextStyle(fontSize: 13)),
+            ],
+          ),
+        ),
+        const PopupMenuItem(
+          value: 'time',
+          child: Row(
+            children: [
+              Icon(Icons.schedule_rounded, color: Color(0xFF388E3C), size: 20),
+              SizedBox(width: 12),
+              Text('Pilih Jam Saja (TimePicker)', style: TextStyle(fontSize: 13)),
+            ],
+          ),
+        ),
+        const PopupMenuDivider(),
+        PopupMenuItem(
+          value: 'today',
+          child: Row(
+            children: [
+              Icon(
+                Icons.today_rounded,
+                color: isToday ? const Color(0xFFE65100) : Colors.grey,
+                size: 20,
+              ),
+              const SizedBox(width: 12),
+              Text(
+                'Hari Ini Saja',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: isToday ? FontWeight.bold : FontWeight.normal,
+                ),
+              ),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          value: 'all',
+          child: Row(
+            children: [
+              Icon(
+                Icons.all_inclusive_rounded,
+                color: isAll ? const Color(0xFFE65100) : Colors.grey,
+                size: 20,
+              ),
+              const SizedBox(width: 12),
+              Text(
+                'Semua Mutasi',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: isAll ? FontWeight.bold : FontWeight.normal,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (hasActive) ...[
+          const PopupMenuDivider(),
+          const PopupMenuItem(
+            value: 'reset',
+            child: Row(
+              children: [
+                Icon(Icons.filter_alt_off_rounded, color: Colors.red, size: 20),
+                SizedBox(width: 12),
+                Text(
+                  'Reset Filter',
+                  style: TextStyle(fontSize: 13, color: Colors.red, fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
   void _confirmLogout() {
     showDialog(
       context: context,
@@ -92,11 +246,75 @@ class _GudangMainPageState extends State<GudangMainPage> {
         foregroundColor: Colors.white,
         title: const AppTopBarTitle(roleName: 'Admin Gudang'),
         actions: [
-          IconButton(
-            tooltip: 'Keluar / Logout',
-            icon: const Icon(Icons.logout_rounded),
-            onPressed: _confirmLogout,
-          ),
+          // ── TAB 2 (BARANG MASUK / MUTASI): FILTER TANGGAL & WAKTU ──────
+          if (_currentIndex == 2) _buildInboundDateTimeFilterMenu(),
+
+          // ── TAB 3 (KELOLA STOK): OPTION MENU (MASUK, KELUAR, LOGOUT) ───
+          if (_currentIndex == 3)
+            PopupMenuButton<String>(
+              tooltip: 'Menu Opsi Stok',
+              icon: const Icon(Icons.more_vert_rounded),
+              color: Colors.white,
+              surfaceTintColor: Colors.transparent,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              onSelected: (value) {
+                if (value == 'stock_in') {
+                  _manageStockKey.currentState?.openBatchStockIn();
+                } else if (value == 'stock_out') {
+                  _manageStockKey.currentState?.openBatchStockOut();
+                } else if (value == 'logout') {
+                  _confirmLogout();
+                }
+              },
+              itemBuilder: (ctx) => const [
+                PopupMenuItem<String>(
+                  value: 'stock_in',
+                  child: Row(
+                    children: [
+                      Icon(Icons.add_circle_outline_rounded, size: 20, color: Color(0xFF059669)),
+                      SizedBox(width: 10),
+                      Text(
+                        'Stok Masuk',
+                        style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
+                      ),
+                    ],
+                  ),
+                ),
+                PopupMenuItem<String>(
+                  value: 'stock_out',
+                  child: Row(
+                    children: [
+                      Icon(Icons.remove_circle_outline_rounded, size: 20, color: Color(0xFFE11D48)),
+                      SizedBox(width: 10),
+                      Text(
+                        'Stok Keluar',
+                        style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
+                      ),
+                    ],
+                  ),
+                ),
+                PopupMenuDivider(),
+                PopupMenuItem<String>(
+                  value: 'logout',
+                  child: Row(
+                    children: [
+                      Icon(Icons.logout_rounded, size: 20, color: Color(0xFFD32F2F)),
+                      SizedBox(width: 10),
+                      Text(
+                        'Logout',
+                        style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Color(0xFFD32F2F)),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            )
+          else
+            IconButton(
+              tooltip: 'Keluar / Logout',
+              icon: const Icon(Icons.logout_rounded),
+              onPressed: _confirmLogout,
+            ),
         ],
       ),
       body: IndexedStack(
@@ -104,7 +322,12 @@ class _GudangMainPageState extends State<GudangMainPage> {
         children: [
           GudangDashboardTab(key: _dashboardKey, onNavigateTab: _onTabTapped),
           GudangStockTab(key: _stockKey),
-          GudangInboundTab(key: _inboundKey),
+          GudangInboundTab(
+            key: _inboundKey,
+            onFilterChanged: () {
+              if (mounted) setState(() {});
+            },
+          ),
           GudangManageStockTab(key: _manageStockKey, onStockChanged: _syncAllStockTabs),
           const GudangSuppliersTab(),
         ],

@@ -9,7 +9,6 @@ import '../../../services/gudang_service.dart';
 import '../widgets/batch_stock_in_sheet.dart';
 import '../widgets/batch_stock_out_sheet.dart';
 import '../widgets/stock_adjust_dialog.dart';
-import '../widgets/stock_in_dialog.dart';
 import '../widgets/stock_out_dialog.dart';
 
 class GudangManageStockTab extends StatefulWidget {
@@ -122,7 +121,8 @@ class GudangManageStockTabState extends State<GudangManageStockTab> {
     });
   }
 
-  void _openBatchStockIn({bool fromSelection = false}) {
+  void openBatchStockIn({bool fromSelection = false}) {
+    if (_isLoading) return;
     final initial = fromSelection
         ? _products.where((p) => _selectedIds.contains(p.id)).toList()
         : const <Product>[];
@@ -135,7 +135,8 @@ class GudangManageStockTabState extends State<GudangManageStockTab> {
     );
   }
 
-  void _openBatchStockOut({bool fromSelection = false}) {
+  void openBatchStockOut({bool fromSelection = false}) {
+    if (_isLoading) return;
     final initial = fromSelection
         ? _products.where((p) => _selectedIds.contains(p.id) && p.stock > 0).toList()
         : const <Product>[];
@@ -206,56 +207,14 @@ class GudangManageStockTabState extends State<GudangManageStockTab> {
         children: [
           Column(
             children: [
-              // ── TOOLBAR: BATCH BUTTONS + SEARCH + FILTER ─────────────────
+              // ── TOOLBAR RINGKAS (2 BARIS: SEARCH+SCAN & FILTER CHIPS) ───
               Container(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
                 color: Colors.white,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 1. Tombol Aksi Masal: Stok Masuk & Stok Keluar (identik dengan Web)
-                    Row(
-                      children: [
-                        Expanded(
-                          child: ElevatedButton.icon(
-                            onPressed: _isLoading ? null : () => _openBatchStockIn(),
-                            icon: const Icon(Icons.add_rounded, size: 18),
-                            label: const Text(
-                              'Stok Masuk',
-                              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF059669),
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: ElevatedButton.icon(
-                            onPressed: _isLoading ? null : () => _openBatchStockOut(),
-                            icon: const Icon(Icons.remove_rounded, size: 18),
-                            label: const Text(
-                              'Stok Keluar',
-                              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFFE11D48),
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-
-                    // 2. Search Bar + Camera Scanner
+                    // 1. Search Bar + Camera Scanner
                     Row(
                       children: [
                         Expanded(
@@ -314,7 +273,7 @@ class GudangManageStockTabState extends State<GudangManageStockTab> {
                     ),
                     const SizedBox(height: 10),
 
-                    // 3. Baris Filter Terpadu: Pilih Semua + Kategori + Status Stok
+                    // 2. Baris Filter Terpadu: Pilih Semua + Kategori + Status Stok
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Row(
@@ -475,7 +434,7 @@ class GudangManageStockTabState extends State<GudangManageStockTab> {
               Expanded(
                 child: _isLoading
                     ? ListView.builder(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                         itemCount: 6,
                         itemBuilder: (_, _) => const SkeletonProductTile(),
                       )
@@ -491,12 +450,12 @@ class GudangManageStockTabState extends State<GudangManageStockTab> {
                             color: primaryColor,
                             onRefresh: _loadProducts,
                             child: ListView.separated(
-                              padding: EdgeInsets.fromLTRB(16, 12, 16, _selectedIds.isNotEmpty ? 96 : 24),
+                              padding: EdgeInsets.fromLTRB(14, 10, 14, _selectedIds.isNotEmpty ? 88 : 20),
                               itemCount: filtered.length,
-                              separatorBuilder: (_, _) => const SizedBox(height: 10),
+                              separatorBuilder: (_, _) => const SizedBox(height: 8),
                               itemBuilder: (context, index) {
                                 final p = filtered[index];
-                                return _buildStockManageCard(p);
+                                return _buildCompactStockCard(p);
                               },
                             ),
                           ),
@@ -504,108 +463,104 @@ class GudangManageStockTabState extends State<GudangManageStockTab> {
             ],
           ),
 
-          // ── FLOATING BULK SELECTION ACTION BAR (IDENTIK DENGAN WEB) ─────
+          // ── FLOATING SELECTION BAR (HANYA MUNCUL SAAT ADA ITEM DIPILIH) ─
           if (_selectedIds.isNotEmpty)
             Positioned(
               left: 14,
               right: 14,
               bottom: 14,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF111827).withValues(alpha: 0.96),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: const Color(0xFF059669).withValues(alpha: 0.35)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.25),
-                      blurRadius: 16,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 28,
-                      height: 28,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF10B981),
-                        shape: BoxShape.circle,
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        '${_selectedIds.length}',
-                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            '${_selectedIds.length} Barang Dipilih',
-                            style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.bold),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const Text(
-                            'Pilih tindakan stok',
-                            style: TextStyle(color: Color(0xFF9CA3AF), fontSize: 10.5),
-                          ),
-                        ],
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () => setState(() => _selectedIds.clear()),
-                      style: TextButton.styleFrom(
-                        foregroundColor: Colors.grey.shade300,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        minimumSize: const Size(0, 34),
-                      ),
-                      child: const Text('Batal', style: TextStyle(fontSize: 12)),
-                    ),
-                    const SizedBox(width: 4),
-                    ElevatedButton.icon(
-                      onPressed: () => _openBatchStockIn(fromSelection: true),
-                      icon: const Icon(Icons.add_rounded, size: 15),
-                      label: const Text('Masuk', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF059669),
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-                        minimumSize: const Size(0, 34),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    ElevatedButton.icon(
-                      onPressed: () => _openBatchStockOut(fromSelection: true),
-                      icon: const Icon(Icons.remove_rounded, size: 15),
-                      label: const Text('Keluar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFE11D48),
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-                        minimumSize: const Size(0, 34),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              child: _buildSelectionFloatingBar(),
             ),
         ],
       ),
     );
   }
 
-  /// Kartu Kelola Stok Produk dengan Multi-Select Checkbox & Button Masuk, Keluar, Opname
-  Widget _buildStockManageCard(Product p) {
+  /// Mode Multi-Pilih: Selection Bar di bagian bawah layar
+  Widget _buildSelectionFloatingBar() {
+    return Container(
+      key: const ValueKey('selection_bar'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFF111827).withValues(alpha: 0.96),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFF059669).withValues(alpha: 0.35)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.24),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 26,
+            height: 26,
+            decoration: const BoxDecoration(
+              color: Color(0xFF10B981),
+              shape: BoxShape.circle,
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              '${_selectedIds.length}',
+              style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.bold),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              '${_selectedIds.length} Dipilih',
+              style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.bold),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          TextButton(
+            onPressed: () => setState(() => _selectedIds.clear()),
+            style: TextButton.styleFrom(
+              foregroundColor: Colors.grey.shade300,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              minimumSize: const Size(0, 34),
+            ),
+            child: const Text('Batal', style: TextStyle(fontSize: 12)),
+          ),
+          const SizedBox(width: 4),
+          ElevatedButton.icon(
+            onPressed: () => openBatchStockIn(fromSelection: true),
+            icon: const Icon(Icons.add_rounded, size: 15),
+            label: const Text('Masuk', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF059669),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+              minimumSize: const Size(0, 34),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+          ),
+          const SizedBox(width: 6),
+          ElevatedButton.icon(
+            onPressed: () => openBatchStockOut(fromSelection: true),
+            icon: const Icon(Icons.remove_rounded, size: 15),
+            label: const Text('Keluar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFE11D48),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+              minimumSize: const Size(0, 34),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Kartu Produk Proporsional (Tanpa Kode Produk & Tanpa Button Masuk per Produk)
+  Widget _buildCompactStockCard(Product p) {
     final catColor = CategoryHelper.getColor(p.category);
     final isOut = p.isOutOfStock;
     final isLow = p.isLowStock;
@@ -625,222 +580,179 @@ class GudangManageStockTabState extends State<GudangManageStockTab> {
       statusLabel = 'Aman';
     }
 
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: isSelected ? const Color(0xFFECFDF5).withValues(alpha: 0.55) : Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isSelected ? const Color(0xFF10B981) : const Color(0xFFE2E8F0),
-          width: isSelected ? 1.5 : 1.0,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 5,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ── BARIS ATAS: CHECKBOX, GAMBAR, NAMA, KATEGORI, BARCODE & ANGKA STOK ──
-          InkWell(
-            onTap: () => _toggleSelect(p.id),
-            borderRadius: BorderRadius.circular(10),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                // 0. Multi-Select Checkbox
-                SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: Checkbox(
-                    value: isSelected,
-                    onChanged: (_) => _toggleSelect(p.id),
-                    activeColor: const Color(0xFF059669),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                ),
-                const SizedBox(width: 8),
-
-                // 1. Gambar Produk
-                ProductImageWidget.fromProduct(
-                  product: p,
-                  size: 42,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                const SizedBox(width: 10),
-
-                // 2. Info Barang
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        p.name,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13.5,
-                          color: Color(0xFF0F172A),
-                          height: 1.2,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 3),
-                      Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 5,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                            decoration: BoxDecoration(
-                              color: catColor.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              (p.category ?? 'UMUM').toUpperCase(),
-                              style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w700,
-                                color: catColor,
-                              ),
-                            ),
-                          ),
-                          if (p.barcode != null && p.barcode!.isNotEmpty)
-                            Text(
-                              p.barcode!,
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                color: Colors.grey.shade600,
-                                fontFamily: 'monospace',
-                              ),
-                            ),
-                          Text(
-                            '• Min: ${p.minimumStock}',
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              color: Colors.grey.shade500,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-
-                // 3. Angka Stok & Status
-                SizedBox(
-                  width: 48,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Text(
-                        '${p.stock}',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w900,
-                          color: statusText,
-                          height: 1.1,
-                        ),
-                      ),
-                      const SizedBox(height: 1),
-                      Text(
-                        statusLabel,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w700,
-                          color: statusText,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+    return Material(
+      color: isSelected ? const Color(0xFFECFDF5).withValues(alpha: 0.6) : Colors.white,
+      borderRadius: BorderRadius.circular(13),
+      child: InkWell(
+        onTap: () => _toggleSelect(p.id),
+        borderRadius: BorderRadius.circular(13),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(
+              color: isSelected ? const Color(0xFF10B981) : const Color(0xFFE2E8F0),
+              width: isSelected ? 1.5 : 1.0,
             ),
-          ),
-          const SizedBox(height: 10),
-          const Divider(height: 1, color: Color(0xFFF1F5F9)),
-          const SizedBox(height: 8),
-
-          // ── BARIS AKSI: 3 BUTTON SIMETRIS (MASUK, KELUAR, OPNAME) ──
-          Row(
-            children: [
-              // 1. + Barang Masuk (Pasokan)
-              Expanded(
-                child: _buildStockButton(
-                  label: 'Masuk',
-                  icon: Icons.add_rounded,
-                  color: const Color(0xFF059669),
-                  bgColor: const Color(0xFFECFDF5),
-                  borderColor: const Color(0xFFA7F3D0),
-                  tooltip: 'Stok Masuk (Pasokan)',
-                  onTap: () {
-                    StockInDialog.show(
-                      context,
-                      product: p,
-                      onStockUpdated: _handleStockMutated,
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(width: 8),
-
-              // 2. − Barang Keluar (Retur / Rusak)
-              Expanded(
-                child: _buildStockButton(
-                  label: 'Keluar',
-                  icon: Icons.remove_rounded,
-                  color: const Color(0xFFE11D48),
-                  bgColor: const Color(0xFFFFF1F2),
-                  borderColor: const Color(0xFFFECDD3),
-                  tooltip: 'Barang Keluar / Retur',
-                  onTap: () {
-                    StockOutDialog.show(
-                      context,
-                      product: p,
-                      onStockUpdated: _handleStockMutated,
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(width: 8),
-
-              // 3. Opname Stok (Penyesuaian Fisik)
-              Expanded(
-                child: _buildStockButton(
-                  label: 'Opname',
-                  icon: Icons.tune_rounded,
-                  color: const Color(0xFFD97706),
-                  bgColor: const Color(0xFFFFFBEB),
-                  borderColor: const Color(0xFFFDE68A),
-                  tooltip: 'Stock Opname (Penyesuaian Fisik)',
-                  onTap: () {
-                    StockAdjustDialog.show(
-                      context,
-                      product: p,
-                      onStockUpdated: _handleStockMutated,
-                    );
-                  },
-                ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.02),
+                blurRadius: 5,
+                offset: const Offset(0, 2),
               ),
             ],
           ),
-        ],
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // 1. Multi-Select Checkbox
+              SizedBox(
+                width: 22,
+                height: 22,
+                child: Checkbox(
+                  value: isSelected,
+                  onChanged: (_) => _toggleSelect(p.id),
+                  activeColor: const Color(0xFF059669),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+              const SizedBox(width: 8),
+
+              // 2. Gambar Produk
+              ProductImageWidget.fromProduct(
+                product: p,
+                size: 42,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              const SizedBox(width: 10),
+
+              // 3. Nama, Kategori & Stok Min (Tanpa Kode Produk / Barcode)
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      p.name,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13.5,
+                        color: Color(0xFF0F172A),
+                        height: 1.2,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                          decoration: BoxDecoration(
+                            color: catColor.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            (p.category ?? 'UMUM').toUpperCase(),
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                              color: catColor,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Min: ${p.minimumStock}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Colors.grey.shade600,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+
+              // 4. Angka Stok & Status
+              SizedBox(
+                width: 42,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Text(
+                      '${p.stock}',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                        color: statusText,
+                        height: 1.05,
+                      ),
+                    ),
+                    const SizedBox(height: 1.5),
+                    Text(
+                      statusLabel,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                        color: statusText,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+
+              // 5. Aksi Per Produk: Keluar & Opname
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildCircleActionButton(
+                    icon: Icons.remove_rounded,
+                    color: const Color(0xFFE11D48),
+                    bgColor: const Color(0xFFFFF1F2),
+                    borderColor: const Color(0xFFFECDD3),
+                    tooltip: 'Barang Keluar / Retur',
+                    onTap: () {
+                      StockOutDialog.show(
+                        context,
+                        product: p,
+                        onStockUpdated: _handleStockMutated,
+                      );
+                    },
+                  ),
+                  const SizedBox(width: 6),
+                  _buildCircleActionButton(
+                    icon: Icons.tune_rounded,
+                    color: const Color(0xFFD97706),
+                    bgColor: const Color(0xFFFFFBEB),
+                    borderColor: const Color(0xFFFDE68A),
+                    tooltip: 'Stock Opname',
+                    onTap: () {
+                      StockAdjustDialog.show(
+                        context,
+                        product: p,
+                        onStockUpdated: _handleStockMutated,
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 
-  Widget _buildStockButton({
-    required String label,
+  Widget _buildCircleActionButton({
     required IconData icon,
     required Color color,
     required Color bgColor,
@@ -850,30 +762,16 @@ class GudangManageStockTabState extends State<GudangManageStockTab> {
   }) {
     return Tooltip(
       message: tooltip,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: borderColor),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 14, color: color),
-              const SizedBox(width: 3),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.bold,
-                  color: color,
-                ),
-              ),
-            ],
+      child: Material(
+        color: bgColor,
+        shape: CircleBorder(side: BorderSide(color: borderColor)),
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          child: SizedBox(
+            width: 34,
+            height: 34,
+            child: Icon(icon, size: 16.5, color: color),
           ),
         ),
       ),
