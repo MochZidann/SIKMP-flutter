@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../core/config/api_config.dart';
+import '../core/utils/db_task_runner.dart';
 import '../models/product.dart';
 import '../models/product_supplier_item.dart';
 import '../models/stock_movement.dart';
@@ -34,14 +35,14 @@ class GudangService {
       final response = await http.get(uri).timeout(const Duration(seconds: 8));
 
       if (response.statusCode == 200) {
-        final dynamic jsonResp = json.decode(response.body);
-        if (jsonResp['success'] == true && jsonResp['data'] is List) {
-          final List list = jsonResp['data'];
-          return list.map((item) => Product.fromJson(item)).toList();
-        }
+        return await DbTaskRunner.decodeMapList<Product>(
+          label: 'GudangService.getProducts',
+          rawJson: response.body,
+          fromJson: Product.fromJson,
+        );
       }
       // Fallback ke PosService jika endpoint gudang belum sinkron
-      return _posService.getProducts(search: search);
+      return await _posService.getProducts(search: search);
     } catch (e) {
       debugPrint('GudangService getProducts error: $e');
       return _posService.getProducts(search: search);
@@ -77,10 +78,15 @@ class GudangService {
         if (imageBase64 != null && imageBase64.isNotEmpty) 'image_base64': imageBase64,
       };
 
+      final encodedBody = await DbTaskRunner.prepareInsertPayload(
+        label: 'GudangService.storeProduct',
+        payload: payload,
+      );
+
       final response = await http.post(
         uri,
         headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
-        body: json.encode(payload),
+        body: encodedBody,
       ).timeout(const Duration(seconds: 10));
 
       final data = json.decode(response.body);
@@ -134,10 +140,15 @@ class GudangService {
         if (removeImage) 'remove_image': true,
       };
 
+      final encodedBody = await DbTaskRunner.prepareUpdatePayload(
+        label: 'GudangService.updateProduct',
+        payload: payload,
+      );
+
       final response = await http.put(
         uri,
         headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
-        body: json.encode(payload),
+        body: encodedBody,
       ).timeout(const Duration(seconds: 10));
 
       final data = json.decode(response.body);
@@ -168,10 +179,15 @@ class GudangService {
       final currentUserId = userId ?? AuthService().currentUser?.id ?? 1;
       final uri = Uri.parse('$gudangBaseUrl/products/$productId');
 
+      final encodedBody = await DbTaskRunner.prepareDeletePayload(
+        label: 'GudangService.deleteProduct',
+        payload: {'user_id': currentUserId},
+      );
+
       final response = await http.delete(
         uri,
         headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
-        body: json.encode({'user_id': currentUserId}),
+        body: encodedBody,
       ).timeout(const Duration(seconds: 8));
 
       final data = json.decode(response.body);
@@ -204,12 +220,19 @@ class GudangService {
       final response = await http.get(uri).timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
-        final dynamic data = json.decode(response.body);
-        if (data is List) {
-          final movements = data.map((item) => StockMovement.fromJson(item)).toList();
-          movements.sort((a, b) => (b.createdAtEpochMs ?? 0).compareTo(a.createdAtEpochMs ?? 0));
-          return movements;
-        }
+        final rawResp = response.body;
+        return await DbTaskRunner.runSelect<List<StockMovement>>(
+          label: 'GudangService.getStockMovements',
+          computation: () {
+            final dynamic data = json.decode(rawResp);
+            if (data is List) {
+              final movements = data.map((item) => StockMovement.fromJson(item)).toList();
+              movements.sort((a, b) => (b.createdAtEpochMs ?? 0).compareTo(a.createdAtEpochMs ?? 0));
+              return movements;
+            }
+            return <StockMovement>[];
+          },
+        );
       }
       return [];
     } catch (e) {
@@ -292,10 +315,15 @@ class GudangService {
         'items': items,
       };
 
+      final encodedBody = await DbTaskRunner.prepareInsertPayload(
+        label: 'GudangService.batchStockIn',
+        payload: payload,
+      );
+
       final response = await http.post(
         uri,
         headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
-        body: json.encode(payload),
+        body: encodedBody,
       ).timeout(const Duration(seconds: 15));
 
       final data = _tryDecodeMap(response.body);
@@ -339,10 +367,15 @@ class GudangService {
         'items': items,
       };
 
+      final encodedBody = await DbTaskRunner.prepareInsertPayload(
+        label: 'GudangService.batchStockOut',
+        payload: payload,
+      );
+
       final response = await http.post(
         uri,
         headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
-        body: json.encode(payload),
+        body: encodedBody,
       ).timeout(const Duration(seconds: 15));
 
       final data = _tryDecodeMap(response.body);
@@ -491,10 +524,15 @@ class GudangService {
         'user_id': currentUserId,
       };
 
+      final encodedBody = await DbTaskRunner.prepareUpdatePayload(
+        label: 'GudangService.adjustStock',
+        payload: payload,
+      );
+
       final response = await http.post(
         uri,
         headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
-        body: json.encode(payload),
+        body: encodedBody,
       ).timeout(const Duration(seconds: 10));
 
       final data = json.decode(response.body);

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/widgets/app_top_bar_title.dart';
 import '../../services/auth_service.dart';
+import '../ai/ai_assistant_page.dart';
 import '../login_page.dart';
 import 'tabs/gudang_dashboard_tab.dart';
 import 'tabs/gudang_inbound_tab.dart';
@@ -246,6 +247,15 @@ class _GudangMainPageState extends State<GudangMainPage> {
         foregroundColor: Colors.white,
         title: const AppTopBarTitle(roleName: 'Admin Gudang'),
         actions: [
+          IconButton(
+            tooltip: 'Asisten AI (Gemini)',
+            icon: const Icon(Icons.auto_awesome_rounded),
+            onPressed: () => AiAssistantPage.open(
+              context,
+              role: 'ADMIN_GUDANG',
+              accentColor: const Color(0xFFE65100),
+            ),
+          ),
           // ── TAB 2 (BARANG MASUK / MUTASI): FILTER TANGGAL & WAKTU ──────
           if (_currentIndex == 2) _buildInboundDateTimeFilterMenu(),
 

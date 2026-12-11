@@ -11,6 +11,7 @@ class SaleRecord {
   final String status;
   final int? memberId;
   final String? memberNo;
+  final String? customerPhone;
   final int pointsEarned;
   final int pointsRedeemed;
   final int pointsDiscount;
@@ -31,6 +32,7 @@ class SaleRecord {
     required this.status,
     this.memberId,
     this.memberNo,
+    this.customerPhone,
     this.pointsEarned = 0,
     this.pointsRedeemed = 0,
     this.pointsDiscount = 0,
@@ -71,6 +73,7 @@ class SaleRecord {
               ? json['member_id']
               : int.tryParse(json['memberId']?.toString() ?? json['member_id']?.toString() ?? '')),
       memberNo: json['memberNo']?.toString() ?? json['member_no']?.toString(),
+      customerPhone: json['customer_phone']?.toString() ?? json['customerPhone']?.toString(),
       pointsEarned: (json['pointsEarned'] is num
               ? json['pointsEarned']
               : (json['points_earned'] is num

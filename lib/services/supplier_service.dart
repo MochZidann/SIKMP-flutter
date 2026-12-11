@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../core/config/api_config.dart';
+import '../core/utils/aes_helper.dart';
+import '../core/utils/db_task_runner.dart';
 import '../models/supplier.dart';
 import '../models/supplier_mutation.dart';
 
@@ -19,14 +21,17 @@ class SupplierService {
         if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
       });
 
-      final response = await http.get(uri).timeout(const Duration(seconds: 10));
+      final response = await http
+          .get(uri, headers: AesHelper.transportHeaders)
+          .timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
-        final dynamic decoded = json.decode(response.body);
-        final dynamic dataList = decoded is Map && decoded['data'] != null ? decoded['data'] : decoded;
-        if (dataList is List) {
-          return dataList.map((item) => Supplier.fromJson(item)).toList();
-        }
+        return await DbTaskRunner.decodeMapList<Supplier>(
+          label: 'SupplierService.getSuppliers',
+          rawJson: response.body,
+          fromJson: Supplier.fromJson,
+          decryptFields: const ['phone', 'email', 'address'],
+        );
       }
       return [];
     } catch (e) {
@@ -47,7 +52,7 @@ class SupplierService {
   }) async {
     try {
       final uri = Uri.parse(baseUrl);
-      final body = {
+      final rawBody = <String, dynamic>{
         'name': name.trim(),
         if (code != null && code.trim().isNotEmpty) 'code': code.trim(),
         if (contactPerson != null && contactPerson.trim().isNotEmpty) 'contact_person': contactPerson.trim(),
@@ -56,24 +61,47 @@ class SupplierService {
         if (address != null && address.trim().isNotEmpty) 'address': address.trim(),
         if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
       };
+      final encodedBody = await DbTaskRunner.prepareInsertPayload(
+        label: 'SupplierService.createSupplier',
+        payload: rawBody,
+        encryptFields: const ['phone', 'email', 'address'],
+      );
 
       final response = await http.post(
         uri,
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(body),
+        headers: {
+          'Content-Type': 'application/json',
+          ...AesHelper.transportHeaders,
+        },
+        body: encodedBody,
       ).timeout(const Duration(seconds: 10));
 
-      final data = json.decode(response.body);
+      final rawResp = response.body;
+      final parsed = await DbTaskRunner.runSelect<Map<String, dynamic>>(
+        label: 'SupplierService.createSupplier.parse',
+        computation: () {
+          final data = json.decode(rawResp) as Map<String, dynamic>;
+          Supplier? supplier;
+          if (data['data'] != null) {
+            final decrypted = AesHelper.decryptMapFields(
+              Map<String, dynamic>.from(data['data'] as Map),
+              ['phone', 'email', 'address'],
+            );
+            supplier = Supplier.fromJson(decrypted);
+          }
+          return {'message': data['message'], 'supplier': supplier};
+        },
+      );
       if (response.statusCode == 200 || response.statusCode == 201) {
         return {
           'success': true,
-          'message': data['message'] ?? 'Supplier berhasil ditambahkan',
-          'supplier': data['data'] != null ? Supplier.fromJson(data['data']) : null,
+          'message': parsed['message'] ?? 'Supplier berhasil ditambahkan',
+          'supplier': parsed['supplier'],
         };
       } else {
         return {
           'success': false,
-          'message': data['message'] ?? 'Gagal menambahkan supplier',
+          'message': parsed['message'] ?? 'Gagal menambahkan supplier',
         };
       }
     } catch (e) {
@@ -98,7 +126,7 @@ class SupplierService {
   }) async {
     try {
       final uri = Uri.parse('$baseUrl/$id');
-      final body = {
+      final rawBody = <String, dynamic>{
         'name': name.trim(),
         if (code != null && code.trim().isNotEmpty) 'code': code.trim(),
         if (contactPerson != null && contactPerson.trim().isNotEmpty) 'contact_person': contactPerson.trim(),
@@ -107,24 +135,47 @@ class SupplierService {
         if (address != null && address.trim().isNotEmpty) 'address': address.trim(),
         if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
       };
+      final encodedBody = await DbTaskRunner.prepareUpdatePayload(
+        label: 'SupplierService.updateSupplier',
+        payload: rawBody,
+        encryptFields: const ['phone', 'email', 'address'],
+      );
 
       final response = await http.put(
         uri,
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(body),
+        headers: {
+          'Content-Type': 'application/json',
+          ...AesHelper.transportHeaders,
+        },
+        body: encodedBody,
       ).timeout(const Duration(seconds: 10));
 
-      final data = json.decode(response.body);
+      final rawResp = response.body;
+      final parsed = await DbTaskRunner.runSelect<Map<String, dynamic>>(
+        label: 'SupplierService.updateSupplier.parse',
+        computation: () {
+          final data = json.decode(rawResp) as Map<String, dynamic>;
+          Supplier? supplier;
+          if (data['data'] != null) {
+            final decrypted = AesHelper.decryptMapFields(
+              Map<String, dynamic>.from(data['data'] as Map),
+              ['phone', 'email', 'address'],
+            );
+            supplier = Supplier.fromJson(decrypted);
+          }
+          return {'message': data['message'], 'supplier': supplier};
+        },
+      );
       if (response.statusCode == 200) {
         return {
           'success': true,
-          'message': data['message'] ?? 'Supplier berhasil diperbarui',
-          'supplier': data['data'] != null ? Supplier.fromJson(data['data']) : null,
+          'message': parsed['message'] ?? 'Supplier berhasil diperbarui',
+          'supplier': parsed['supplier'],
         };
       } else {
         return {
           'success': false,
-          'message': data['message'] ?? 'Gagal memperbarui supplier',
+          'message': parsed['message'] ?? 'Gagal memperbarui supplier',
         };
       }
     } catch (e) {
@@ -142,7 +193,12 @@ class SupplierService {
       final uri = Uri.parse('$baseUrl/$id');
       final response = await http.delete(uri).timeout(const Duration(seconds: 10));
 
-      final data = json.decode(response.body);
+      final rawResp = response.body;
+      final data = await DbTaskRunner.runInIsolate<Map<String, dynamic>>(
+        operation: DbOperationType.delete,
+        label: 'SupplierService.deleteSupplier',
+        computation: () => Map<String, dynamic>.from(json.decode(rawResp) as Map),
+      );
       if (response.statusCode == 200) {
         return {
           'success': true,

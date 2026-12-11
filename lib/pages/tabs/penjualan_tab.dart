@@ -7,6 +7,7 @@ import '../../models/sale_record.dart';
 import '../../services/auth_service.dart';
 import '../../services/pos_service.dart';
 import '../admin/widgets/member_form_dialog.dart';
+import '../pos/receipt_webview_page.dart';
 
 class PenjualanTab extends StatefulWidget {
   const PenjualanTab({super.key});
@@ -229,11 +230,9 @@ class PenjualanTabState extends State<PenjualanTab> {
       }
     } else if (selected == 'print') {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Menghubungkan ke Printer Thermal Bluetooth...'),
-            behavior: SnackBarBehavior.floating,
-          ),
+        ReceiptWebViewPage.open(
+          context,
+          transactionId: sale.transactionId,
         );
       }
     }
@@ -430,20 +429,19 @@ class PenjualanTabState extends State<PenjualanTab> {
 
               const SizedBox(height: 20),
 
-              // Tombol Cetak Struk
+              // Tombol Cetak Struk (WebView)
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
                   onPressed: () {
                     Navigator.pop(ctx);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Menghubungkan ke Printer Bluetooth...'),
-                      ),
+                    ReceiptWebViewPage.open(
+                      context,
+                      transactionId: sale.transactionId,
                     );
                   },
                   icon: const Icon(Icons.print_rounded, size: 18),
-                  label: const Text('Cetak Struk'),
+                  label: const Text('Cetak Struk (WebView)'),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFFD32F2F),
                     foregroundColor: Colors.white,

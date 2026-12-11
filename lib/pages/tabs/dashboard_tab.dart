@@ -7,6 +7,7 @@ import '../../models/sale_record.dart';
 import '../../services/auth_service.dart';
 import '../../services/pos_service.dart';
 import '../admin/widgets/member_form_dialog.dart';
+import '../ai/ai_assistant_page.dart';
 import '../login_page.dart';
 import '../pos/widgets/pos_closing_sheet.dart';
 
@@ -176,6 +177,15 @@ class DashboardTabState extends State<DashboardTab> {
         foregroundColor: Colors.white,
         title: const AppTopBarTitle(roleName: 'Kasir'),
         actions: [
+          IconButton(
+            tooltip: 'Asisten AI (Gemini)',
+            icon: const Icon(Icons.auto_awesome_rounded),
+            onPressed: () => AiAssistantPage.open(
+              context,
+              role: 'KASIR',
+              accentColor: const Color(0xFFD32F2F),
+            ),
+          ),
           IconButton(
             tooltip: 'Tambah Member Baru',
             icon: const Icon(Icons.person_add_alt_1_rounded),

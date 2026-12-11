@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../core/config/api_config.dart';
+import '../core/utils/aes_helper.dart';
+import '../core/utils/db_task_runner.dart';
 import '../core/utils/password_helper.dart';
 import '../models/audit_log.dart';
 import '../models/auth_user.dart';
@@ -166,14 +168,17 @@ class AdminService {
       final uri = Uri.parse(ApiConfig.membersUrl).replace(queryParameters: {
         if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
       });
-      final response = await http.get(uri).timeout(const Duration(seconds: 10));
+      final response = await http
+          .get(uri, headers: AesHelper.transportHeaders)
+          .timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
-        final dynamic decoded = json.decode(response.body);
-        final dynamic dataList = decoded is Map && decoded['data'] != null ? decoded['data'] : decoded;
-        if (dataList is List) {
-          return dataList.map((item) => Member.fromJson(item)).toList();
-        }
+        return await DbTaskRunner.decodeMapList<Member>(
+          label: 'AdminService.getMembers',
+          rawJson: response.body,
+          fromJson: Member.fromJson,
+          decryptFields: const ['phone', 'address'],
+        );
       }
       return [];
     } catch (e) {
@@ -191,25 +196,41 @@ class AdminService {
   }) async {
     try {
       final uri = Uri.parse(ApiConfig.membersUrl);
-      final body = {
+      final rawBody = {
         'name': name.trim(),
         if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
         if (address != null && address.trim().isNotEmpty) 'address': address.trim(),
         'points': points,
       };
+      final encodedBody = await DbTaskRunner.prepareInsertPayload(
+        label: 'AdminService.createMember',
+        payload: rawBody,
+        encryptFields: const ['phone', 'address'],
+      );
 
       final response = await http.post(
         uri,
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(body),
+        headers: {
+          'Content-Type': 'application/json',
+          ...AesHelper.transportHeaders,
+        },
+        body: encodedBody,
       ).timeout(const Duration(seconds: 10));
 
       final data = json.decode(response.body);
       if (response.statusCode == 200 || response.statusCode == 201) {
+        Member? member;
+        if (data['data'] != null) {
+          final decrypted = AesHelper.decryptMapFields(
+            Map<String, dynamic>.from(data['data'] as Map),
+            ['phone', 'address'],
+          );
+          member = Member.fromJson(decrypted);
+        }
         return {
           'success': true,
           'message': data['message'] ?? 'Anggota berhasil ditambahkan',
-          'member': data['data'] != null ? Member.fromJson(data['data']) : null,
+          'member': member,
         };
       } else {
         return {
@@ -236,25 +257,41 @@ class AdminService {
   }) async {
     try {
       final uri = Uri.parse('${ApiConfig.membersUrl}/$id');
-      final Map<String, dynamic> body = {
+      final Map<String, dynamic> rawBody = {
         'name': name.trim(),
       };
-      if (phone != null) body['phone'] = phone.trim();
-      if (address != null) body['address'] = address.trim();
-      if (points != null) body['points'] = points;
+      if (phone != null) rawBody['phone'] = phone.trim();
+      if (address != null) rawBody['address'] = address.trim();
+      if (points != null) rawBody['points'] = points;
+      final encodedBody = await DbTaskRunner.prepareUpdatePayload(
+        label: 'AdminService.updateMember',
+        payload: rawBody,
+        encryptFields: const ['phone', 'address'],
+      );
 
       final response = await http.put(
         uri,
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(body),
+        headers: {
+          'Content-Type': 'application/json',
+          ...AesHelper.transportHeaders,
+        },
+        body: encodedBody,
       ).timeout(const Duration(seconds: 10));
 
       final data = json.decode(response.body);
       if (response.statusCode == 200) {
+        Member? member;
+        if (data['data'] != null) {
+          final decrypted = AesHelper.decryptMapFields(
+            Map<String, dynamic>.from(data['data'] as Map),
+            ['phone', 'address'],
+          );
+          member = Member.fromJson(decrypted);
+        }
         return {
           'success': true,
           'message': data['message'] ?? 'Data anggota berhasil diperbarui',
-          'member': data['data'] != null ? Member.fromJson(data['data']) : null,
+          'member': member,
         };
       } else {
         return {
@@ -277,7 +314,12 @@ class AdminService {
       final uri = Uri.parse('${ApiConfig.membersUrl}/$id');
       final response = await http.delete(uri).timeout(const Duration(seconds: 10));
 
-      final data = json.decode(response.body);
+      final rawResp = response.body;
+      final data = await DbTaskRunner.runInIsolate<Map<String, dynamic>>(
+        operation: DbOperationType.delete,
+        label: 'AdminService.deleteMember',
+        computation: () => Map<String, dynamic>.from(json.decode(rawResp) as Map),
+      );
       if (response.statusCode == 200) {
         return {
           'success': true,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/utils/currency_formatter.dart';
+import '../receipt_webview_page.dart';
 
 class PosReceiptDialog extends StatelessWidget {
   final Map<String, dynamic> data;
@@ -168,10 +169,13 @@ class PosReceiptDialog extends StatelessWidget {
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Menghubungkan ke Printer Bluetooth...'),
-                      ),
+                    final paidInt = amountPaid is int
+                        ? amountPaid
+                        : int.tryParse(amountPaid.toString());
+                    ReceiptWebViewPage.open(
+                      context,
+                      transactionId: txId.toString(),
+                      amountPaid: paidInt,
                     );
                   },
                   icon: const Icon(Icons.print_rounded, size: 18),

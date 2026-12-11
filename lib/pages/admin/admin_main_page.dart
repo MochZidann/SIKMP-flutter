@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/widgets/app_top_bar_title.dart';
 import '../../services/auth_service.dart';
+import '../ai/ai_assistant_page.dart';
 import '../login_page.dart';
 import 'tabs/admin_audit_tab.dart';
 import 'tabs/admin_dashboard_tab.dart';
@@ -71,6 +72,15 @@ class _AdminMainPageState extends State<AdminMainPage> {
         foregroundColor: Colors.white,
         title: const AppTopBarTitle(roleName: 'Admin Sistem'),
         actions: [
+          IconButton(
+            tooltip: 'Asisten AI (Gemini)',
+            icon: const Icon(Icons.auto_awesome_rounded),
+            onPressed: () => AiAssistantPage.open(
+              context,
+              role: 'ADMIN_SISTEM',
+              accentColor: const Color(0xFF1976D2),
+            ),
+          ),
           IconButton(
             tooltip: 'Keluar / Logout',
             icon: const Icon(Icons.logout_rounded),

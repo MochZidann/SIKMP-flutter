@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../core/config/api_config.dart';
+import '../core/utils/aes_helper.dart';
+import '../core/utils/db_task_runner.dart';
 import '../models/product.dart';
 import '../models/qris_response.dart';
 import '../models/sale_record.dart';
@@ -39,14 +41,11 @@ class PosService {
       final response = await http.get(uri).timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        if (data is Map && data['success'] == true && data['data'] is List) {
-          return (data['data'] as List)
-              .map((item) => Product.fromJson(item as Map<String, dynamic>))
-              .toList();
-        } else {
-          debugPrint('PosService.getProducts warning: unexpected body -> ${response.body}');
-        }
+        return await DbTaskRunner.decodeMapList<Product>(
+          label: 'PosService.getProducts',
+          rawJson: response.body,
+          fromJson: Product.fromJson,
+        );
       } else {
         debugPrint('PosService.getProducts HTTP ${response.statusCode} -> ${response.body}');
       }
@@ -67,18 +66,33 @@ class PosService {
       final uri = Uri.parse('$baseUrl/sales').replace(
         queryParameters: queryParams.isNotEmpty ? queryParams : null,
       );
-      final response = await http.get(uri).timeout(const Duration(seconds: 10));
+      final response = await http
+          .get(uri, headers: AesHelper.transportHeaders)
+          .timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        if (data['success'] == true) {
-          final List salesList = data['data'] as List? ?? [];
-          final sales = salesList.map((item) => SaleRecord.fromJson(item)).toList();
-          return {
-            'stats': data['stats'] as Map<String, dynamic>? ?? {},
-            'sales': sales,
-          };
-        }
+        final rawResp = response.body;
+        return await DbTaskRunner.runSelect<Map<String, dynamic>>(
+          label: 'PosService.getSales',
+          computation: () {
+            final data = json.decode(rawResp);
+            if (data['success'] == true) {
+              final List salesList = data['data'] as List? ?? [];
+              final sales = salesList.map((item) {
+                final decrypted = AesHelper.decryptMapFields(
+                  Map<String, dynamic>.from(item as Map),
+                  ['customer_phone'],
+                );
+                return SaleRecord.fromJson(decrypted);
+              }).toList();
+              return {
+                'stats': data['stats'] as Map<String, dynamic>? ?? {},
+                'sales': sales,
+              };
+            }
+            return {'stats': {}, 'sales': <SaleRecord>[]};
+          },
+        );
       }
       return {'stats': {}, 'sales': <SaleRecord>[]};
     } catch (e) {
@@ -113,18 +127,39 @@ class PosService {
       if (memberId != null) body['member_id'] = memberId;
       if (redeemPoints) body['redeem_points'] = true;
 
+      final encodedBody = await DbTaskRunner.prepareInsertPayload(
+        label: 'PosService.checkoutTunai',
+        payload: body,
+      );
+
       final response = await http.post(
         uri,
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
+          ...AesHelper.transportHeaders,
         },
-        body: json.encode(body),
+        body: encodedBody,
       ).timeout(const Duration(seconds: 15));
 
-      final data = json.decode(response.body);
+      final rawResp = response.body;
+      final data = await DbTaskRunner.runSelect<Map<String, dynamic>>(
+        label: 'PosService.checkoutTunai.parse',
+        computation: () {
+          final decoded = Map<String, dynamic>.from(json.decode(rawResp) as Map);
+          if (decoded['data'] is Map && (decoded['data'] as Map)['sale'] is Map) {
+            final inner = Map<String, dynamic>.from(decoded['data'] as Map);
+            inner['sale'] = AesHelper.decryptMapFields(
+              Map<String, dynamic>.from(inner['sale'] as Map),
+              ['customer_phone'],
+            );
+            decoded['data'] = inner;
+          }
+          return decoded;
+        },
+      );
       if (response.statusCode == 200 && data['success'] == true) {
-        return data['data'] as Map<String, dynamic>? ?? {};
+        return Map<String, dynamic>.from(data['data'] as Map? ?? {});
       } else {
         throw Exception(data['message'] ?? 'Gagal memproses transaksi tunai.');
       }
@@ -162,13 +197,18 @@ class PosService {
       if (memberId != null) body['member_id'] = memberId;
       if (redeemPoints) body['redeem_points'] = true;
 
+      final encodedBody = await DbTaskRunner.prepareInsertPayload(
+        label: 'PosService.generateQris',
+        payload: body,
+      );
+
       final response = await http.post(
         uri,
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
         },
-        body: json.encode(body),
+        body: encodedBody,
       ).timeout(const Duration(seconds: 15));
 
       Map<String, dynamic>? data;
