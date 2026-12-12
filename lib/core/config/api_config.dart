@@ -2,7 +2,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiConfig {
   /// Alamat IP Server Backend (dapat diubah langsung di baris ini)
-  static const String defaultServerIp = '192.168.18.210';
+  static const String defaultServerIp = '192.168.1.6';
 
   /// Port Server Backend Laravel (default: 8000)
   static const String defaultServerPort = '8000';
@@ -80,6 +80,9 @@ class ApiConfig {
 
   /// Endpoint Modul Asisten LLM / Gemini AI
   static String get aiUrl => '$apiBaseUrl/ai';
+
+  /// Endpoint Modul Peta Lokasi OpenStreetMaps
+  static String get mapUrl => '$apiBaseUrl/map';
 
   /// Inisialisasi konfigurasi saat aplikasi dimulai
   static Future<void> init() async {

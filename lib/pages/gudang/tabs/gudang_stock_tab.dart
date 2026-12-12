@@ -6,7 +6,7 @@ import '../../../models/product.dart';
 import '../../../services/gudang_service.dart';
 import '../../../services/supabase_service.dart';
 import '../widgets/category_manager_dialog.dart';
-import '../widgets/product_form_dialog.dart';
+import '../product_form_page.dart';
 import '../widgets/stock_item_card.dart';
 
 class GudangStockTab extends StatefulWidget {
@@ -399,7 +399,7 @@ class GudangStockTabState extends State<GudangStockTab> {
                             return StockItemCard(
                               product: product,
                               onEdit: () {
-                                ProductFormDialog.show(
+                                ProductFormPage.open(
                                   context,
                                   product: product,
                                   onProductSaved: _loadData,
@@ -419,7 +419,7 @@ class GudangStockTabState extends State<GudangStockTab> {
         shape: const CircleBorder(),
         tooltip: 'Tambah Barang Baru',
         onPressed: () {
-          ProductFormDialog.show(
+          ProductFormPage.open(
             context,
             onProductSaved: () {
               _searchController.clear();

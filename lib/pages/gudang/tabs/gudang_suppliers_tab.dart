@@ -20,6 +20,8 @@ class _GudangSuppliersTabState extends State<GudangSuppliersTab> {
   List<Supplier> _suppliers = [];
   bool _isLoading = true;
 
+  static const _primaryOrange = Color(0xFFE65100);
+
   @override
   void initState() {
     super.initState();
@@ -54,7 +56,6 @@ class _GudangSuppliersTabState extends State<GudangSuppliersTab> {
     }).toList();
   }
 
-  // Ringkasan metrik supplier
   int get _totalSuppliersCount => _suppliers.length;
   int get _totalInQty => _suppliers.fold(0, (sum, s) => sum + s.totalIn);
   int get _totalOutQty => _suppliers.fold(0, (sum, s) => sum + s.totalOut);
@@ -81,6 +82,36 @@ class _GudangSuppliersTabState extends State<GudangSuppliersTab> {
         builder: (context) => GudangSupplierMutationsPage(supplier: supplier),
       ),
     );
+  }
+
+  String _getInitials(String name) {
+    final words = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    if (words.isEmpty) return 'SP';
+    if (words.length == 1) {
+      return words.first.substring(0, words.first.length >= 2 ? 2 : 1).toUpperCase();
+    }
+    const skipPrefixes = {'pt', 'pt.', 'cv', 'cv.', 'ud', 'ud.', 'tbk', 'fa'};
+    final significant = words.where((w) => !skipPrefixes.contains(w.toLowerCase())).toList();
+    final source = significant.length >= 2 ? significant : words;
+    if (source.length == 1) {
+      return source.first.substring(0, source.first.length >= 2 ? 2 : 1).toUpperCase();
+    }
+    return '${source[0][0]}${source[1][0]}'.toUpperCase();
+  }
+
+  ({Color bg, Color fg}) _avatarColors(int index) {
+    const palettes = [
+      (bg: Color(0xFFE0E7FF), fg: Color(0xFF1E40AF)),
+      (bg: Color(0xFFDBEAFE), fg: Color(0xFF1D4ED8)),
+      (bg: Color(0xFFFFEDD5), fg: Color(0xFF9A3412)),
+      (bg: Color(0xFFD1FAE5), fg: Color(0xFF065F46)),
+      (bg: Color(0xFFF3E8FF), fg: Color(0xFF6B21A8)),
+    ];
+    return palettes[index % palettes.length];
   }
 
   void _confirmDeleteSupplier(Supplier supplier) {
@@ -185,121 +216,32 @@ class _GudangSuppliersTabState extends State<GudangSuppliersTab> {
 
   @override
   Widget build(BuildContext context) {
-    const primaryColor = Color(0xFFE65100);
-
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
       floatingActionButton: FloatingActionButton(
         onPressed: _openCreateSupplier,
-        backgroundColor: primaryColor,
+        backgroundColor: _primaryOrange,
         elevation: 3,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: const Icon(Icons.add_rounded, color: Colors.white, size: 28),
       ),
       body: Column(
         children: [
-          // ── METRIC CARDS HEADER ─────────────────────────────────────────
+          // ── HEADER SEARCH & 3 KPI CARDS ─────────────────────────────────
           Container(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
             color: Colors.white,
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    // Total Supplier
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFFF7ED),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFFFFEDD5)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text('SUPPLIER', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: primaryColor)),
-                                Icon(Icons.business_rounded, size: 14, color: primaryColor),
-                              ],
-                            ),
-                            const SizedBox(height: 4),
-                            Text('$_totalSuppliersCount', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF9A3412))),
-                            const Text('Mitra terdaftar', style: TextStyle(fontSize: 10, color: Color(0xFFC2410C))),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-
-                    // Total Pasokan Masuk
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFECFDF5),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFFA7F3D0)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                const Text('PASOKAN', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF059669))),
-                                const Icon(Icons.arrow_downward_rounded, size: 14, color: Color(0xFF10B981)),
-                              ],
-                            ),
-                            const SizedBox(height: 4),
-                            Text('+$_totalInQty', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF047857))),
-                            const Text('Barang masuk', style: TextStyle(fontSize: 10, color: Color(0xFF059669))),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-
-                    // Total Retur Keluar
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFFF1F2),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFFFECDD3)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                const Text('RETUR', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFFE11D48))),
-                                const Icon(Icons.arrow_upward_rounded, size: 14, color: Color(0xFFF43F5E)),
-                              ],
-                            ),
-                            const SizedBox(height: 4),
-                            Text('-$_totalOutQty', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFFBE123C))),
-                            const Text('Retur keluar', style: TextStyle(fontSize: 10, color: Color(0xFFE11D48))),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-
-                // ── SEARCH BAR ──────────────────────────────────────────
+                // Search Bar Pill
                 TextField(
                   controller: _searchController,
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
                     hintText: 'Cari supplier, PIC, telepon, atau kode...',
-                    hintStyle: const TextStyle(fontSize: 13, color: Colors.grey),
-                    prefixIcon: const Icon(Icons.search_rounded, color: primaryColor, size: 20),
+                    hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                    prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF475569), size: 20),
                     suffixIcon: _searchController.text.isNotEmpty
                         ? IconButton(
                             icon: const Icon(Icons.clear_rounded, size: 18),
@@ -310,32 +252,71 @@ class _GudangSuppliersTabState extends State<GudangSuppliersTab> {
                           )
                         : null,
                     filled: true,
-                    fillColor: Colors.grey.shade50,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    fillColor: const Color(0xFFF1F5F9),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.grey.shade200),
+                      borderRadius: BorderRadius.circular(24),
+                      borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
                     ),
                     enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.grey.shade200),
+                      borderRadius: BorderRadius.circular(24),
+                      borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
                     ),
                     focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: primaryColor, width: 1.5),
+                      borderRadius: BorderRadius.circular(24),
+                      borderSide: const BorderSide(color: _primaryOrange, width: 1.4),
                     ),
                   ),
+                ),
+                const SizedBox(height: 12),
+
+                // 3 KPI Metric Cards (Supplier, Pasokan, Retur)
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildKpiBox(
+                        label: 'Supplier',
+                        value: '$_totalSuppliersCount',
+                        bgColor: const Color(0xFFFFF7ED),
+                        borderColor: const Color(0xFFFFEDD5),
+                        labelColor: _primaryOrange,
+                        valueColor: const Color(0xFF9A3412),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _buildKpiBox(
+                        label: 'Pasokan',
+                        value: '+$_totalInQty',
+                        bgColor: const Color(0xFFECFDF5),
+                        borderColor: const Color(0xFFA7F3D0),
+                        labelColor: const Color(0xFF065F46),
+                        valueColor: const Color(0xFF047857),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _buildKpiBox(
+                        label: 'Retur',
+                        value: _totalOutQty > 0 ? '-$_totalOutQty' : '0',
+                        bgColor: const Color(0xFFFEF2F2),
+                        borderColor: const Color(0xFFFECACA),
+                        labelColor: const Color(0xFF991B1B),
+                        valueColor: const Color(0xFFB91C1C),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
-          const Divider(height: 1),
+          const Divider(height: 1, color: Color(0xFFE5E7EB)),
 
-          // ── DAFTAR SUPPLIER ───────────────────────────────────────────
+          // ── DAFTAR SUPPLIER ─────────────────────────────────────────────
           Expanded(
             child: _isLoading
                 ? ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 80),
                     itemCount: 6,
                     separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (_, _) => const SkeletonTransactionTile(),
@@ -349,30 +330,32 @@ class _GudangSuppliersTabState extends State<GudangSuppliersTab> {
                         onAction: _loadSuppliers,
                       )
                     : RefreshIndicator(
-                        color: primaryColor,
+                        color: _primaryOrange,
                         onRefresh: _loadSuppliers,
                         child: ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 84),
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 84),
                           itemCount: _filteredSuppliers.length,
                           separatorBuilder: (_, _) => const SizedBox(height: 10),
                           itemBuilder: (context, index) {
                             final s = _filteredSuppliers[index];
+                            final colors = _avatarColors(index);
+                            final initials = _getInitials(s.name);
 
                             return Material(
                               color: Colors.white,
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(16),
                               child: InkWell(
-                                borderRadius: BorderRadius.circular(14),
+                                borderRadius: BorderRadius.circular(16),
                                 onTap: () => _openMutations(s),
                                 child: Container(
-                                  padding: const EdgeInsets.all(13),
+                                  padding: const EdgeInsets.all(14),
                                   decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(color: const Color(0xFFE5E7EB)),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: Colors.black.withValues(alpha: 0.02),
-                                        blurRadius: 5,
+                                        color: Colors.black.withValues(alpha: 0.025),
+                                        blurRadius: 6,
                                         offset: const Offset(0, 2),
                                       ),
                                     ],
@@ -380,23 +363,23 @@ class _GudangSuppliersTabState extends State<GudangSuppliersTab> {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      // Top row: Avatar, Name, Action icons
+                                      // Header Row: Initial Avatar + Name & PIC + Overflow Menu
                                       Row(
                                         crossAxisAlignment: CrossAxisAlignment.center,
                                         children: [
                                           CircleAvatar(
-                                            radius: 19,
-                                            backgroundColor: primaryColor.withValues(alpha: 0.12),
+                                            radius: 21,
+                                            backgroundColor: colors.bg,
                                             child: Text(
-                                              s.name.isNotEmpty ? s.name.substring(0, 1).toUpperCase() : 'S',
-                                              style: const TextStyle(
-                                                color: primaryColor,
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 15,
+                                              initials,
+                                              style: TextStyle(
+                                                color: colors.fg,
+                                                fontWeight: FontWeight.w800,
+                                                fontSize: 13.5,
                                               ),
                                             ),
                                           ),
-                                          const SizedBox(width: 10),
+                                          const SizedBox(width: 12),
                                           Expanded(
                                             child: Column(
                                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -405,89 +388,93 @@ class _GudangSuppliersTabState extends State<GudangSuppliersTab> {
                                                   s.name,
                                                   style: const TextStyle(
                                                     fontWeight: FontWeight.bold,
-                                                    fontSize: 14,
+                                                    fontSize: 14.5,
                                                     color: Color(0xFF0F172A),
                                                   ),
                                                   maxLines: 1,
                                                   overflow: TextOverflow.ellipsis,
                                                 ),
                                                 const SizedBox(height: 2),
-                                                Row(
-                                                  children: [
-                                                    Icon(Icons.person_outline, size: 13, color: Colors.grey.shade600),
-                                                    const SizedBox(width: 3),
-                                                    Flexible(
-                                                      child: Text(
-                                                        s.contactPerson != null && s.contactPerson!.isNotEmpty
-                                                            ? s.contactPerson!
-                                                            : '-',
-                                                        style: const TextStyle(
-                                                          fontSize: 12,
-                                                          color: Color(0xFF334155),
-                                                          fontWeight: FontWeight.w500,
-                                                        ),
-                                                        maxLines: 1,
-                                                        overflow: TextOverflow.ellipsis,
-                                                      ),
-                                                    ),
-                                                    if (s.phone != null && s.phone!.isNotEmpty) ...[
-                                                      const SizedBox(width: 6),
-                                                      Text('•', style: TextStyle(fontSize: 9, color: Colors.grey.shade400)),
-                                                      const SizedBox(width: 6),
-                                                      Icon(Icons.phone_outlined, size: 12, color: Colors.grey.shade600),
-                                                      const SizedBox(width: 3),
-                                                      Flexible(
-                                                        child: Text(
-                                                          s.phone!,
-                                                          style: const TextStyle(
-                                                            fontSize: 12,
-                                                            color: Color(0xFF334155),
-                                                            fontWeight: FontWeight.w500,
-                                                          ),
-                                                          maxLines: 1,
-                                                          overflow: TextOverflow.ellipsis,
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ],
+                                                Text(
+                                                  'PIC: ${s.contactPerson != null && s.contactPerson!.isNotEmpty ? s.contactPerson! : '-'}',
+                                                  style: const TextStyle(
+                                                    fontSize: 12,
+                                                    color: Color(0xFF64748B),
+                                                    fontWeight: FontWeight.w500,
+                                                  ),
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
                                                 ),
                                               ],
                                             ),
                                           ),
-                                          // Edit and Delete Icon Actions
-                                          Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              InkWell(
-                                                onTap: () => _openEditSupplier(s),
-                                                borderRadius: BorderRadius.circular(6),
-                                                child: Padding(
-                                                  padding: const EdgeInsets.all(5),
-                                                  child: Icon(Icons.edit_outlined, size: 18, color: Colors.blue.shade700),
+                                          PopupMenuButton<String>(
+                                            icon: const Icon(Icons.more_vert_rounded, size: 20, color: Color(0xFF475569)),
+                                            padding: EdgeInsets.zero,
+                                            color: Colors.white,
+                                            surfaceTintColor: Colors.transparent,
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                            onSelected: (val) {
+                                              if (val == 'edit') _openEditSupplier(s);
+                                              if (val == 'delete') _confirmDeleteSupplier(s);
+                                            },
+                                            itemBuilder: (ctx) => [
+                                              PopupMenuItem(
+                                                value: 'edit',
+                                                child: Row(
+                                                  children: [
+                                                    Icon(Icons.edit_outlined, size: 18, color: Colors.blue.shade700),
+                                                    const SizedBox(width: 8),
+                                                    const Text('Edit Supplier', style: TextStyle(fontSize: 13)),
+                                                  ],
                                                 ),
                                               ),
-                                              InkWell(
-                                                onTap: () => _confirmDeleteSupplier(s),
-                                                borderRadius: BorderRadius.circular(6),
-                                                child: Padding(
-                                                  padding: const EdgeInsets.all(5),
-                                                  child: Icon(Icons.delete_outline_rounded, size: 18, color: Colors.red.shade700),
+                                              PopupMenuItem(
+                                                value: 'delete',
+                                                child: Row(
+                                                  children: [
+                                                    Icon(Icons.delete_outline_rounded, size: 18, color: Colors.red.shade700),
+                                                    const SizedBox(width: 8),
+                                                    Text('Hapus Supplier', style: TextStyle(fontSize: 13, color: Colors.red.shade700)),
+                                                  ],
                                                 ),
                                               ),
                                             ],
                                           ),
                                         ],
                                       ),
+                                      const SizedBox(height: 10),
+
+                                      // Telepon
+                                      Row(
+                                        children: [
+                                          const Icon(Icons.phone_outlined, size: 14, color: Color(0xFF475569)),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            s.phone != null && s.phone!.isNotEmpty ? s.phone! : '-',
+                                            style: const TextStyle(
+                                              fontSize: 12.5,
+                                              fontFamily: 'monospace',
+                                              color: Color(0xFF1E293B),
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                       if (s.address != null && s.address!.isNotEmpty) ...[
-                                        const SizedBox(height: 6),
+                                        const SizedBox(height: 5),
                                         Row(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
-                                            Icon(Icons.location_on_outlined, size: 12, color: Colors.grey.shade500),
-                                            const SizedBox(width: 4),
+                                            const Padding(
+                                              padding: EdgeInsets.only(top: 1.5),
+                                              child: Icon(Icons.location_on_outlined, size: 14, color: Color(0xFF64748B)),
+                                            ),
+                                            const SizedBox(width: 6),
                                             Expanded(
                                               child: Text(
                                                 s.address!,
-                                                style: const TextStyle(fontSize: 11.5, color: Color(0xFF475569)),
+                                                style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
                                               ),
@@ -495,70 +482,64 @@ class _GudangSuppliersTabState extends State<GudangSuppliersTab> {
                                           ],
                                         ),
                                       ],
-                                      const SizedBox(height: 9),
-                                      const Divider(height: 1, color: Color(0xFFF1F5F9)),
-                                      const SizedBox(height: 8),
+                                      const SizedBox(height: 10),
 
-                                      // Bottom row: Mutation chips + Mutasi shortcut
+                                      // Bottom row: +X Masuk, -X Retur / 0 Retur, and Riwayat Pasokan >
                                       Row(
                                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                         children: [
                                           Row(
                                             children: [
                                               Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                                                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
                                                 decoration: BoxDecoration(
-                                                  color: const Color(0xFFECFDF5),
-                                                  borderRadius: BorderRadius.circular(6),
-                                                  border: Border.all(color: const Color(0xFFA7F3D0)),
+                                                  color: const Color(0xFFDCFCE7),
+                                                  borderRadius: BorderRadius.circular(12),
                                                 ),
-                                                child: Row(
-                                                  mainAxisSize: MainAxisSize.min,
-                                                  children: [
-                                                    const Icon(Icons.arrow_downward_rounded, size: 11, color: Color(0xFF047857)),
-                                                    const SizedBox(width: 3),
-                                                    Text(
-                                                      '+${s.totalIn}',
-                                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF047857)),
-                                                    ),
-                                                  ],
+                                                child: Text(
+                                                  '+${s.totalIn} Masuk',
+                                                  style: const TextStyle(
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: Color(0xFF15803D),
+                                                  ),
                                                 ),
                                               ),
                                               const SizedBox(width: 6),
                                               Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                                                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
                                                 decoration: BoxDecoration(
-                                                  color: const Color(0xFFFFF1F2),
-                                                  borderRadius: BorderRadius.circular(6),
-                                                  border: Border.all(color: const Color(0xFFFECDD3)),
+                                                  color: s.totalOut > 0
+                                                      ? const Color(0xFFFEE2E2)
+                                                      : const Color(0xFFF1F5F9),
+                                                  borderRadius: BorderRadius.circular(12),
                                                 ),
-                                                child: Row(
-                                                  mainAxisSize: MainAxisSize.min,
-                                                  children: [
-                                                    const Icon(Icons.arrow_upward_rounded, size: 11, color: Color(0xFFBE123C)),
-                                                    const SizedBox(width: 3),
-                                                    Text(
-                                                      '-${s.totalOut}',
-                                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFBE123C)),
-                                                    ),
-                                                  ],
+                                                child: Text(
+                                                  s.totalOut > 0 ? '-${s.totalOut} Retur' : '0 Retur',
+                                                  style: TextStyle(
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: s.totalOut > 0
+                                                        ? const Color(0xFFB91C1C)
+                                                        : const Color(0xFF475569),
+                                                  ),
                                                 ),
                                               ),
                                             ],
                                           ),
                                           Row(
                                             mainAxisSize: MainAxisSize.min,
-                                            children: [
+                                            children: const [
                                               Text(
                                                 'Riwayat Pasokan',
                                                 style: TextStyle(
-                                                  fontSize: 11.5,
+                                                  fontSize: 12,
                                                   fontWeight: FontWeight.bold,
-                                                  color: primaryColor,
+                                                  color: _primaryOrange,
                                                 ),
                                               ),
-                                              const SizedBox(width: 3),
-                                              Icon(Icons.arrow_forward_ios_rounded, size: 11, color: primaryColor),
+                                              SizedBox(width: 2),
+                                              Icon(Icons.chevron_right_rounded, size: 16, color: _primaryOrange),
                                             ],
                                           ),
                                         ],
@@ -571,6 +552,38 @@ class _GudangSuppliersTabState extends State<GudangSuppliersTab> {
                           },
                         ),
                       ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildKpiBox({
+    required String label,
+    required String value,
+    required Color bgColor,
+    required Color borderColor,
+    required Color labelColor,
+    required Color valueColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: labelColor),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: valueColor, height: 1.1),
           ),
         ],
       ),

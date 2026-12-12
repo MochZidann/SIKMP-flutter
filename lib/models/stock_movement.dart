@@ -2,6 +2,7 @@ class StockMovement {
   final int id;
   final int productId;
   final int? userId;
+  final String? userName;
   final String type; // 'IN', 'OUT', 'ADJUST'
   final int quantityDelta;
   final int? supplierId;
@@ -16,6 +17,7 @@ class StockMovement {
     required this.id,
     required this.productId,
     this.userId,
+    this.userName,
     this.supplierId,
     this.supplierName,
     this.productName,
@@ -28,7 +30,7 @@ class StockMovement {
   });
 
   factory StockMovement.fromJson(Map<String, dynamic> json) {
-    // Parse nested supplier or product if present
+    // Parse nested supplier, product, or user if present
     String? sName;
     if (json['supplier'] is Map<String, dynamic>) {
       sName = json['supplier']['name']?.toString();
@@ -43,6 +45,13 @@ class StockMovement {
       pName = json['product_name']?.toString() ?? json['productName']?.toString();
     }
 
+    String? uName;
+    if (json['user'] is Map) {
+      uName = json['user']['name']?.toString();
+    } else {
+      uName = json['user_name']?.toString() ?? json['userName']?.toString();
+    }
+
     return StockMovement(
       id: json['id'] is int ? json['id'] : int.tryParse(json['id']?.toString() ?? '0') ?? 0,
       productId: json['productId'] is int
@@ -51,6 +60,7 @@ class StockMovement {
       userId: json['userId'] is int
           ? json['userId']
           : int.tryParse(json['user_id']?.toString() ?? json['userId']?.toString() ?? ''),
+      userName: uName,
       supplierId: json['supplierId'] is int
           ? json['supplierId']
           : int.tryParse(json['supplier_id']?.toString() ?? json['supplierId']?.toString() ?? ''),
@@ -74,6 +84,7 @@ class StockMovement {
       'id': id,
       'productId': productId,
       'userId': userId,
+      'user_name': userName,
       'supplier_id': supplierId,
       'supplier_name': supplierName,
       'product_name': productName,

@@ -31,10 +31,25 @@ class OwnerService {
     }
   }
 
-  /// 2. Mengambil laporan penjualan terfilter (today, 7d, 30d, month)
-  Future<OwnerSalesData?> getSalesReport({String filter = 'today'}) async {
+  /// 2. Mengambil laporan penjualan terfilter (today, 7d, 30d, month, all atau rentang tanggal custom)
+  Future<OwnerSalesData?> getSalesReport({
+    String filter = 'today',
+    String? startDate,
+    String? endDate,
+    String? search,
+  }) async {
     try {
-      final uri = Uri.parse('$ownerBaseUrl/sales?filter=$filter');
+      final params = <String, String>{'filter': filter};
+      if (startDate != null && startDate.isNotEmpty) {
+        params['start_date'] = startDate;
+      }
+      if (endDate != null && endDate.isNotEmpty) {
+        params['end_date'] = endDate;
+      }
+      if (search != null && search.trim().isNotEmpty) {
+        params['search'] = search.trim();
+      }
+      final uri = Uri.parse('$ownerBaseUrl/sales').replace(queryParameters: params);
       final response = await http.get(uri).timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
@@ -48,6 +63,28 @@ class OwnerService {
       debugPrint('OwnerService getSalesReport error: $e');
       return null;
     }
+  }
+
+  /// URL WebView cetak / ekspor PDF laporan penjualan Owner
+  String getSalesPrintUrl({
+    String filter = 'today',
+    String? startDate,
+    String? endDate,
+    String? search,
+  }) {
+    final params = <String, String>{'filter': filter};
+    if (startDate != null && startDate.isNotEmpty) {
+      params['start_date'] = startDate;
+    }
+    if (endDate != null && endDate.isNotEmpty) {
+      params['end_date'] = endDate;
+    }
+    if (search != null && search.trim().isNotEmpty) {
+      params['search'] = search.trim();
+    }
+    return Uri.parse('$ownerBaseUrl/sales/print-webview')
+        .replace(queryParameters: params)
+        .toString();
   }
 
   /// 3. Mengambil laporan kesehatan stok & valuasi aset

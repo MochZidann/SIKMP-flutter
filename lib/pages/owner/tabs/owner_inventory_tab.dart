@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/widgets/app_skeleton.dart';
+import '../../../core/widgets/empty_data_view.dart';
 import '../../../models/owner_models.dart';
 import '../../../services/owner_service.dart';
 
@@ -12,19 +13,29 @@ class OwnerInventoryTab extends StatefulWidget {
 }
 
 class _OwnerInventoryTabState extends State<OwnerInventoryTab> {
+  static const Color _ownerTeal = Color(0xFF00796B);
+  static const Color _ownerTealLight = Color(0xFFE0F2F1);
+  static const int _compactPreviewLimit = 6;
+
   final OwnerService _ownerService = OwnerService();
 
   bool _isLoading = true;
   String? _errorMessage;
   OwnerInventoryData? _inventoryData;
 
+  /// 0 = Stok Kritis, 1 = Dead Stock, 2 = Aset Kategori
+  int _selectedSection = 0;
+  bool _showAllLowStock = false;
+  bool _showAllDeadStock = false;
+  bool _showAllCategories = false;
+
   @override
   void initState() {
     super.initState();
-    _loadInventoryData();
+    _loadInventoryHealth();
   }
 
-  Future<void> _loadInventoryData() async {
+  Future<void> _loadInventoryHealth() async {
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -38,10 +49,16 @@ class _OwnerInventoryTabState extends State<OwnerInventoryTab> {
         setState(() {
           _inventoryData = data;
           _isLoading = false;
+          // Jika tidak ada stok kritis, arahkan ke tab yang memiliki sorotan penting
+          if (data.lowStockProducts.isEmpty && data.deadStockProducts.isNotEmpty) {
+            _selectedSection = 1;
+          } else if (data.lowStockProducts.isEmpty && data.deadStockProducts.isEmpty) {
+            _selectedSection = 2;
+          }
         });
       } else {
         setState(() {
-          _errorMessage = 'Gagal memuat data inventori dari server.';
+          _errorMessage = 'Gagal memuat data kesehatan stok.';
           _isLoading = false;
         });
       }
@@ -57,32 +74,35 @@ class _OwnerInventoryTabState extends State<OwnerInventoryTab> {
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return const SkeletonDashboard(hasBanner: false);
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: SkeletonDashboard(hasBanner: false),
+      );
     }
 
     if (_errorMessage != null || _inventoryData == null) {
       return Center(
         child: Padding(
-          padding: const EdgeInsets.all(24.0),
+          padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.inventory_2_outlined, size: 64, color: Colors.grey.shade400),
-              const SizedBox(height: 16),
+              Icon(Icons.inventory_2_outlined, size: 56, color: Colors.grey.shade400),
+              const SizedBox(height: 12),
               Text(
-                _errorMessage ?? 'Data inventori tidak tersedia',
+                _errorMessage ?? 'Data kesehatan stok tidak tersedia',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.black87, fontSize: 13),
+                style: const TextStyle(fontSize: 13, color: Colors.black87),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               ElevatedButton.icon(
+                onPressed: _loadInventoryHealth,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('Coba Lagi'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF00796B),
+                  backgroundColor: _ownerTeal,
                   foregroundColor: Colors.white,
                 ),
-                onPressed: _loadInventoryData,
-                icon: const Icon(Icons.refresh_rounded),
-                label: const Text('Coba Lagi'),
               ),
             ],
           ),
@@ -93,126 +113,247 @@ class _OwnerInventoryTabState extends State<OwnerInventoryTab> {
     final data = _inventoryData!;
 
     return RefreshIndicator(
-      color: const Color(0xFF00796B),
-      onRefresh: _loadInventoryData,
-      child: ListView(
+      onRefresh: _loadInventoryHealth,
+      color: _ownerTeal,
+      child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        children: [
-          // 1. KPI Metrik Valuasi & Kesehatan Aset (2x2)
-          _buildMetricsGrid(data),
-
-          const SizedBox(height: 20),
-
-          // 2. Sebaran Nilai Aset per Kategori
-          _buildCategoryDistributionCard(data.assetByCategory),
-
-          const SizedBox(height: 20),
-
-          // 3. Peringatan Stok Kritis (Urgent Restock)
-          _buildLowStockCard(data.lowStockProducts),
-
-          const SizedBox(height: 20),
-
-          // 4. Dead Stock Monitor (>30 hari)
-          _buildDeadStockCard(data.deadStockProducts, data.deadStockValue),
-
-          const SizedBox(height: 32),
-        ],
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildCompactSummaryCard(data),
+            const SizedBox(height: 12),
+            _buildSegmentedSelector(data),
+            const SizedBox(height: 12),
+            if (_selectedSection == 0)
+              _buildLowStockSection(data.lowStockProducts)
+            else if (_selectedSection == 1)
+              _buildDeadStockSection(data.deadStockProducts, data.deadStockValue)
+            else
+              _buildCategorySection(data.assetByCategory),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildMetricsGrid(OwnerInventoryData data) {
+  Widget _buildCompactSummaryCard(OwnerInventoryData data) {
+    final outOfStockCount = data.lowStockProducts.where((p) => p.stock <= 0).length;
+    final hasCritical = outOfStockCount > 0 || data.lowStockCount >= 10;
+    final hasWarning = !hasCritical && (data.lowStockCount > 0 || data.deadStockCount > 0);
+
+    final statusText = hasCritical
+        ? 'Perlu Restock'
+        : (hasWarning ? 'Perlu Perhatian' : 'Stok Sehat');
+    final statusIcon = hasCritical
+        ? Icons.error_outline_rounded
+        : (hasWarning ? Icons.info_outline_rounded : Icons.verified_rounded);
+    final statusBg = hasCritical
+        ? const Color(0xFFFEE2E2)
+        : (hasWarning ? const Color(0xFFFEF3C7) : Colors.white.withValues(alpha: 0.2));
+    final statusFg = hasCritical
+        ? const Color(0xFFB91C1C)
+        : (hasWarning ? const Color(0xFFB45309) : Colors.white);
+
     return Column(
       children: [
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        // 1. Hero Card Valuasi Aset (Teal Gradient)
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF00796B), Color(0xFF005B4F)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: _ownerTeal.withValues(alpha: 0.22),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Total Valuasi Aset
-              Expanded(
-                child: _buildMetricCard(
-                  title: 'Total Valuasi Aset',
-                  value: formatRupiah(data.totalAssetValue),
-                  icon: Icons.account_balance_wallet_rounded,
-                  iconColor: const Color(0xFF00796B),
-                  badgeText: 'Modal Fisik',
-                  isPositive: true,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(Icons.account_balance_wallet_rounded, size: 16, color: Colors.white70),
+                      SizedBox(width: 6),
+                      Text(
+                        'Total Valuasi Aset',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white70,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: statusBg,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(statusIcon, size: 12, color: statusFg),
+                        const SizedBox(width: 4),
+                        Text(
+                          statusText,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.bold,
+                            color: statusFg,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  formatRupiah(data.totalAssetValue),
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                    letterSpacing: -0.3,
+                  ),
                 ),
               ),
-              const SizedBox(width: 12),
-              // Total SKU Produk
-              Expanded(
-                child: _buildMetricCard(
-                  title: 'Total SKU Produk',
-                  value: '${data.totalSku} SKU',
-                  icon: Icons.category_rounded,
-                  iconColor: const Color(0xFF1976D2),
-                  badgeText: 'Katalog',
-                  isPositive: true,
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Row(
+                        children: [
+                          const Icon(Icons.inventory_2_outlined, size: 14, color: Colors.white70),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              '${data.totalSku} Total SKU',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(width: 1, height: 14, color: Colors.white24),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 10),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.lock_clock_outlined, size: 14, color: Colors.white70),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(
+                                'Endap: ${formatRupiah(data.deadStockValue)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 12),
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Stok Kritis
-              Expanded(
-                child: _buildMetricCard(
-                  title: 'Stok Kritis',
-                  value: '${data.lowStockCount} Produk',
-                  icon: Icons.notification_important_rounded,
-                  iconColor: data.lowStockCount > 0 ? const Color(0xFFD32F2F) : Colors.teal,
-                  badgeText: data.lowStockCount > 0 ? 'Perlu Restock' : 'Aman',
-                  isPositive: data.lowStockCount == 0,
-                ),
+        const SizedBox(height: 10),
+        // 2. Kartu Indikator Cepat (Stok Kritis & Dead Stock)
+        Row(
+          children: [
+            Expanded(
+              child: _buildStatusPill(
+                icon: Icons.warning_amber_rounded,
+                label: 'Stok Kritis',
+                count: '${data.lowStockCount} SKU',
+                sub: outOfStockCount > 0 ? '$outOfStockCount habis • perlu order' : 'Di bawah stok min',
+                color: data.lowStockCount > 0 ? const Color(0xFFDC2626) : _ownerTeal,
+                bg: data.lowStockCount > 0 ? const Color(0xFFFEF2F2) : _ownerTealLight,
+                isActive: _selectedSection == 0,
+                onTap: () => setState(() => _selectedSection = 0),
               ),
-              const SizedBox(width: 12),
-              // Dead Stock (>30hr)
-              Expanded(
-                child: _buildMetricCard(
-                  title: 'Dead Stock (>30hr)',
-                  value: '${data.deadStockCount} Produk',
-                  icon: Icons.hourglass_disabled_rounded,
-                  iconColor: const Color(0xFFE65100),
-                  badgeText: data.deadStockCount > 0 ? 'Tertahan' : 'Optimal',
-                  isPositive: data.deadStockCount == 0,
-                ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _buildStatusPill(
+                icon: Icons.hourglass_disabled_rounded,
+                label: 'Dead Stock (>30h)',
+                count: '${data.deadStockCount} SKU',
+                sub: 'Modal tidak berputar',
+                color: data.deadStockCount > 0 ? const Color(0xFFD97706) : _ownerTeal,
+                bg: data.deadStockCount > 0 ? const Color(0xFFFFFBEB) : _ownerTealLight,
+                isActive: _selectedSection == 1,
+                onTap: () => setState(() => _selectedSection = 1),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ],
     );
   }
 
-  Widget _buildMetricCard({
-    required String title,
-    required String value,
+  Widget _buildStatusPill({
     required IconData icon,
-    required Color iconColor,
-    required String badgeText,
-    required bool isPositive,
-    VoidCallback? onTap,
+    required String label,
+    required String count,
+    required String sub,
+    required Color color,
+    required Color bg,
+    required bool isActive,
+    required VoidCallback onTap,
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(14),
       child: Container(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.grey.shade200),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: isActive ? color.withValues(alpha: 0.65) : Colors.grey.shade200,
+            width: isActive ? 1.4 : 1,
+          ),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.03),
-              blurRadius: 8,
+              blurRadius: 6,
               offset: const Offset(0, 2),
             ),
           ],
@@ -221,60 +362,45 @@ class _OwnerInventoryTabState extends State<OwnerInventoryTab> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Container(
-                  padding: const EdgeInsets.all(8),
+                  padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
-                    color: iconColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(icon, color: iconColor, size: 20),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: isPositive
-                        ? Colors.green.shade50
-                        : (iconColor == const Color(0xFFE65100)
-                            ? Colors.orange.shade50
-                            : Colors.red.shade50),
+                    color: bg,
                     borderRadius: BorderRadius.circular(8),
                   ),
+                  child: Icon(icon, size: 16, color: color),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
                   child: Text(
-                    badgeText,
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      color: isPositive
-                          ? Colors.green.shade700
-                          : (iconColor == const Color(0xFFE65100)
-                              ? Colors.orange.shade800
-                              : Colors.red.shade700),
+                      fontSize: 11.5,
+                      color: Colors.grey.shade700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             Text(
-              value,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF1E293B),
+              count,
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: color,
               ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              sub,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 11,
-                color: Colors.grey.shade600,
-                fontWeight: FontWeight.w500,
-              ),
+              style: TextStyle(fontSize: 10.5, color: Colors.grey.shade500),
             ),
           ],
         ),
@@ -282,348 +408,367 @@ class _OwnerInventoryTabState extends State<OwnerInventoryTab> {
     );
   }
 
-  Widget _buildCategoryDistributionCard(List<CategoryAssetItem> categories) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Icon(Icons.pie_chart_outline_rounded, color: Color(0xFF00796B), size: 20),
-              SizedBox(width: 8),
-              Text(
-                'Sebaran Nilai Aset per Kategori',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF1E293B),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          if (categories.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Center(
-                child: Text(
-                  'Belum ada data kategori',
-                  style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
-                ),
-              ),
-            )
-          else
-            ...categories.map((c) {
-              final ratio = (c.percentage / 100.0).clamp(0.0, 1.0);
+  Widget _buildSegmentedSelector(OwnerInventoryData data) {
+    final tabs = [
+      (index: 0, label: 'Kritis (${data.lowStockProducts.length})'),
+      (index: 1, label: 'Dead Stock (${data.deadStockProducts.length})'),
+      (index: 2, label: 'Kategori (${data.assetByCategory.length})'),
+    ];
 
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          '${c.category} (${c.skuCount} SKU)',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF1E293B),
-                          ),
-                        ),
-                        Text(
-                          '${formatRupiah(c.totalValue)} (${c.percentage}%)',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF00796B),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: ratio,
-                        backgroundColor: Colors.grey.shade100,
-                        valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF00796B)),
-                        minHeight: 6,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildLowStockCard(List<LowStockProductItem> lowStock) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        color: Colors.grey.shade200.withValues(alpha: 0.7),
+        borderRadius: BorderRadius.circular(12),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Row(
-                children: [
-                  Icon(Icons.warning_amber_rounded, color: Color(0xFFD32F2F), size: 20),
-                  SizedBox(width: 8),
-                  Text(
-                    'Peringatan Stok Kritis (Restock)',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF1E293B),
-                    ),
-                  ),
-                ],
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      child: Row(
+        children: tabs.map((tab) {
+          final isSelected = _selectedSection == tab.index;
+          return Expanded(
+            child: GestureDetector(
+              onTap: () => setState(() => _selectedSection = tab.index),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                padding: const EdgeInsets.symmetric(vertical: 9),
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: lowStock.isNotEmpty ? Colors.red.shade50 : Colors.green.shade50,
-                  borderRadius: BorderRadius.circular(6),
+                  color: isSelected ? Colors.white : Colors.transparent,
+                  borderRadius: BorderRadius.circular(9),
+                  boxShadow: isSelected
+                      ? [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.05),
+                            blurRadius: 4,
+                            offset: const Offset(0, 1),
+                          ),
+                        ]
+                      : null,
                 ),
                 child: Text(
-                  '${lowStock.length} Item',
+                  tab.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: lowStock.isNotEmpty ? Colors.red.shade700 : Colors.green.shade700,
+                    fontSize: 12,
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                    color: isSelected ? _ownerTeal : Colors.grey.shade700,
                   ),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          if (lowStock.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Center(
-                child: Text(
-                  '🎉 Luar biasa! Tidak ada stok kritis saat ini.',
-                  style: TextStyle(color: Colors.green.shade700, fontSize: 12, fontWeight: FontWeight.w500),
-                ),
-              ),
-            )
-          else
-            ...lowStock.map((item) {
-              final isZero = item.stock <= 0;
-
-              return Container(
-                margin: const EdgeInsets.symmetric(vertical: 4),
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: isZero ? Colors.red.shade50.withValues(alpha: 0.5) : Colors.orange.shade50.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: isZero ? Colors.red.shade200 : Colors.orange.shade200,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: isZero ? Colors.red.shade600 : Colors.orange.shade700,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        isZero ? 'HABIS' : 'MENIPIS',
-                        style: const TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            item.name,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF1E293B),
-                            ),
-                          ),
-                          Text(
-                            '${item.category} • ${formatRupiah(item.price)}',
-                            style: TextStyle(fontSize: 10, color: Colors.grey.shade600),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          '${item.stock} ${item.unit}',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: isZero ? Colors.red.shade700 : Colors.orange.shade900,
-                          ),
-                        ),
-                        Text(
-                          'Min: ${item.minimumStock} ${item.unit}',
-                          style: TextStyle(fontSize: 10, color: Colors.grey.shade600),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              );
-            }),
-        ],
+            ),
+          );
+        }).toList(),
       ),
     );
   }
 
-  Widget _buildDeadStockCard(List<DeadStockProductItem> deadStock, int totalValue) {
+  Widget _buildLowStockSection(List<LowStockProductItem> items) {
+    if (items.isEmpty) {
+      return const EmptyDataView(
+        icon: Icons.check_circle_outline_rounded,
+        title: 'Semua Stok Aman',
+        subtitle: 'Tidak ada produk yang berada di bawah batas stok minimum.',
+      );
+    }
+
+    final sorted = List<LowStockProductItem>.from(items)
+      ..sort((a, b) => a.stock.compareTo(b.stock));
+    final visible = _showAllLowStock ? sorted : sorted.take(_compactPreviewLimit).toList();
+
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: Colors.grey.shade200),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Row(
+              const Text(
+                'Prioritas Restock',
+                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
+              ),
+              const Spacer(),
+              Text(
+                'Menampilkan ${visible.length} dari ${sorted.length}',
+                style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ...visible.asMap().entries.map((entry) {
+            final idx = entry.key;
+            final item = entry.value;
+            final isOut = item.stock <= 0;
+            return Container(
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              decoration: BoxDecoration(
+                border: idx < visible.length - 1
+                    ? Border(bottom: BorderSide(color: Colors.grey.shade100))
+                    : null,
+              ),
+              child: Row(
                 children: [
-                  Icon(Icons.hourglass_disabled_rounded, color: Color(0xFFE65100), size: 20),
-                  SizedBox(width: 8),
-                  Text(
-                    'Dead Stock (>30 Hari Mengendap)',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF1E293B),
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: isOut ? Colors.red.shade600 : const Color(0xFFD97706),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                        ),
+                        Text(
+                          '${item.category} • Min: ${item.minimumStock} ${item.unit}',
+                          style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: isOut ? Colors.red.shade50 : const Color(0xFFFEF3C7),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      isOut ? 'Habis (0)' : 'Sisa ${item.stock}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: isOut ? Colors.red.shade700 : const Color(0xFFB45309),
+                      ),
                     ),
                   ),
                 ],
               ),
+            );
+          }),
+          if (sorted.length > _compactPreviewLimit)
+            _buildExpandToggle(
+              expanded: _showAllLowStock,
+              total: sorted.length,
+              onPressed: () => setState(() => _showAllLowStock = !_showAllLowStock),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDeadStockSection(List<DeadStockProductItem> items, int totalDeadValue) {
+    if (items.isEmpty) {
+      return const EmptyDataView(
+        icon: Icons.trending_up_rounded,
+        title: 'Perputaran Barang Lancar',
+        subtitle: 'Tidak ada produk yang mengendap lebih dari 30 hari.',
+      );
+    }
+
+    final sorted = List<DeadStockProductItem>.from(items)
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final visible = _showAllDeadStock ? sorted : sorted.take(_compactPreviewLimit).toList();
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Text(
+                'Stok Mengendap Tertinggi',
+                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
+              ),
+              const Spacer(),
               Text(
-                formatRupiah(totalValue),
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFFE65100),
-                ),
+                formatRupiah(totalDeadValue),
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFFD97706)),
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            'Barang yang tidak mengalami mutasi masuk/keluar dalam 30 hari terakhir. Modal tertahan yang perlu dipromosikan.',
-            style: TextStyle(fontSize: 11, color: Colors.grey.shade600, height: 1.3),
+          const SizedBox(height: 10),
+          ...visible.asMap().entries.map((entry) {
+            final idx = entry.key;
+            final item = entry.value;
+            return Container(
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              decoration: BoxDecoration(
+                border: idx < visible.length - 1
+                    ? Border(bottom: BorderSide(color: Colors.grey.shade100))
+                    : null,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                        ),
+                        Text(
+                          '${item.category} • ${item.stock} unit mengendap',
+                          style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    formatRupiah(item.value),
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFFB45309),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
+          if (sorted.length > _compactPreviewLimit)
+            _buildExpandToggle(
+              expanded: _showAllDeadStock,
+              total: sorted.length,
+              onPressed: () => setState(() => _showAllDeadStock = !_showAllDeadStock),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCategorySection(List<CategoryAssetItem> categories) {
+    if (categories.isEmpty) {
+      return const EmptyDataView(
+        icon: Icons.pie_chart_outline_rounded,
+        title: 'Belum Ada Kategori',
+        subtitle: 'Data valuasi aset per kategori belum tersedia.',
+      );
+    }
+
+    final sorted = List<CategoryAssetItem>.from(categories)
+      ..sort((a, b) => b.totalValue.compareTo(a.totalValue));
+    final visible = _showAllCategories ? sorted : sorted.take(_compactPreviewLimit).toList();
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Text(
+                'Sebaran Aset per Kategori',
+                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
+              ),
+              const Spacer(),
+              Text(
+                '${sorted.length} Kategori',
+                style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
-          if (deadStock.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Center(
-                child: Text(
-                  'Tidak ada dead stock, perputaran barang optimal!',
-                  style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
-                ),
+          ...visible.asMap().entries.map((entry) {
+            final idx = entry.key;
+            final cat = entry.value;
+            final progress = (cat.percentage / 100).clamp(0.02, 1.0);
+            return Padding(
+              padding: EdgeInsets.only(bottom: idx == visible.length - 1 ? 0 : 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${cat.category} (${cat.skuCount} SKU)',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      Text(
+                        '${formatRupiah(cat.totalValue)} • ${cat.percentage.toStringAsFixed(1)}%',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _ownerTeal),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: progress,
+                      minHeight: 6,
+                      backgroundColor: Colors.grey.shade100,
+                      valueColor: const AlwaysStoppedAnimation<Color>(_ownerTeal),
+                    ),
+                  ),
+                ],
               ),
-            )
-          else
-            ...deadStock.take(15).map((item) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 5),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade100,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(Icons.archive_outlined, size: 14, color: Colors.grey.shade700),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            item.name,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF1E293B),
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          Text(
-                            '${item.category} • Stok: ${item.stock} pcs',
-                            style: TextStyle(fontSize: 10, color: Colors.grey.shade600),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Text(
-                      formatRupiah(item.value),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF1E293B),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }),
+            );
+          }),
+          if (sorted.length > _compactPreviewLimit)
+            _buildExpandToggle(
+              expanded: _showAllCategories,
+              total: sorted.length,
+              onPressed: () => setState(() => _showAllCategories = !_showAllCategories),
+            ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildExpandToggle({
+    required bool expanded,
+    required int total,
+    required VoidCallback onPressed,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: SizedBox(
+        width: double.infinity,
+        child: TextButton.icon(
+          onPressed: onPressed,
+          icon: Icon(
+            expanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+            size: 18,
+          ),
+          label: Text(expanded ? 'Tampilkan Lebih Ringkas' : 'Lihat Semua ($total Item)'),
+          style: TextButton.styleFrom(
+            foregroundColor: _ownerTeal,
+            backgroundColor: _ownerTealLight.withValues(alpha: 0.45),
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        ),
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/widgets/app_top_bar_title.dart';
 import '../../services/auth_service.dart';
 import '../ai/ai_assistant_page.dart';
+import '../common/koperasi_map_page.dart';
 import '../login_page.dart';
 import 'tabs/owner_dashboard_tab.dart';
 import 'tabs/owner_inventory_tab.dart';
@@ -73,6 +74,14 @@ class _OwnerMainPageState extends State<OwnerMainPage> {
         foregroundColor: Colors.white,
         title: const AppTopBarTitle(roleName: 'Owner / Pengawas'),
         actions: [
+          IconButton(
+            tooltip: 'Peta Lokasi Koperasi & Supplier',
+            icon: const Icon(Icons.map_outlined),
+            onPressed: () => KoperasiMapPage.open(
+              context,
+              accentColor: const Color(0xFF00796B),
+            ),
+          ),
           IconButton(
             tooltip: 'Asisten AI (Gemini)',
             icon: const Icon(Icons.auto_awesome_rounded),

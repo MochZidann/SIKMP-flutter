@@ -4,6 +4,7 @@ class SupplierMutation {
   final int productId;
   final String productName;
   final String? barcode;
+  final String? referenceNo;
   final String type; // 'IN' or 'OUT'
   final int quantityDelta;
   final String? note;
@@ -16,6 +17,7 @@ class SupplierMutation {
     required this.productId,
     required this.productName,
     this.barcode,
+    this.referenceNo,
     required this.type,
     required this.quantityDelta,
     this.note,
@@ -37,6 +39,7 @@ class SupplierMutation {
           : int.tryParse(json['product_id']?.toString() ?? '0') ?? 0,
       productName: product?['name']?.toString() ?? json['product_name']?.toString() ?? 'Produk',
       barcode: product?['barcode']?.toString() ?? json['barcode']?.toString(),
+      referenceNo: json['reference_no']?.toString() ?? json['referenceNo']?.toString(),
       type: json['type']?.toString().toUpperCase() ?? 'IN',
       quantityDelta: (json['quantityDelta'] is num)
           ? (json['quantityDelta'] as num).toInt()

@@ -9,7 +9,7 @@ import '../../../models/product.dart';
 import '../../../models/stock_movement.dart';
 import '../../../services/gudang_service.dart';
 import '../gudang_members_page.dart';
-import '../widgets/product_form_dialog.dart';
+import '../product_form_page.dart';
 import '../widgets/stock_adjust_dialog.dart';
 import '../widgets/stock_in_dialog.dart';
 
@@ -371,7 +371,7 @@ class GudangDashboardTabState extends State<GudangDashboardTab> {
                                     icon: Icons.add_box_rounded,
                                     color: const Color(0xFFE65100),
                                     onTap: () {
-                                      ProductFormDialog.show(context, onProductSaved: _loadDashboardData);
+                                      ProductFormPage.open(context, onProductSaved: _loadDashboardData);
                                     },
                                   ),
                                   const SizedBox(width: 6),

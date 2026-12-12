@@ -35,7 +35,8 @@ class GudangInboundTabState extends State<GudangInboundTab> {
 
   bool get isFilterTodayOnly => _filterTodayOnly && _selectedFilterDate == null;
 
-  bool get isFilterAllDates => !_filterTodayOnly && _selectedFilterDate == null && _selectedFilterTime == null;
+  bool get isFilterAllDates =>
+      !_filterTodayOnly && _selectedFilterDate == null && _selectedFilterTime == null;
 
   Future<void> reload() async {
     await _loadMovements(silent: true);
@@ -180,7 +181,6 @@ class GudangInboundTabState extends State<GudangInboundTab> {
       final matchesType = _selectedType == 'ALL' || m.type.toUpperCase() == _selectedType;
       if (!matchesType) return false;
 
-      // Filter tanggal & waktu
       if (_selectedFilterDate != null || _filterTodayOnly || _selectedFilterTime != null) {
         final epoch = m.createdAtEpochMs;
         if (epoch == null || epoch <= 0) return false;
@@ -209,10 +209,15 @@ class GudangInboundTabState extends State<GudangInboundTab> {
       final q = _searchQuery.toLowerCase();
       final pName = (m.productName ?? '').toLowerCase();
       final sName = (m.supplierName ?? '').toLowerCase();
+      final uName = (m.userName ?? '').toLowerCase();
       final note = (m.note ?? '').toLowerCase();
       final ref = (m.referenceNo ?? '').toLowerCase();
 
-      return pName.contains(q) || sName.contains(q) || note.contains(q) || ref.contains(q);
+      return pName.contains(q) ||
+          sName.contains(q) ||
+          uName.contains(q) ||
+          note.contains(q) ||
+          ref.contains(q);
     }).toList();
   }
 
@@ -229,9 +234,144 @@ class GudangInboundTabState extends State<GudangInboundTab> {
     return parts.join(' • ');
   }
 
+  String _formatDateHeader(int? epochMs) {
+    if (epochMs == null || epochMs <= 0) return 'Tanggal Tidak Diketahui';
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    final dt = DateTime.fromMillisecondsSinceEpoch(epochMs);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final target = DateTime(dt.year, dt.month, dt.day);
+    final diffDays = today.difference(target).inDays;
+
+    final dd = dt.day.toString().padLeft(2, '0');
+    final datePart = '$dd ${months[dt.month - 1]} ${dt.year}';
+
+    if (diffDays == 0) return 'Hari Ini — $datePart';
+    if (diffDays == 1) return 'Kemarin — $datePart';
+    return datePart;
+  }
+
+  String _dateGroupKey(int? epochMs) {
+    if (epochMs == null || epochMs <= 0) return 'unknown';
+    final dt = DateTime.fromMillisecondsSinceEpoch(epochMs);
+    return '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+  }
+
+  String _formatTimeOnly(int? epochMs) {
+    if (epochMs == null || epochMs <= 0) return '--:--';
+    final dt = DateTime.fromMillisecondsSinceEpoch(epochMs);
+    return '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+  }
+
+  void _showMovementDetail(StockMovement move) {
+    final isIn = move.isIn;
+    final isAdjust = move.isAdjust;
+    final typeLabel = isIn ? 'Stok Masuk' : (isAdjust ? 'Stock Opname' : 'Barang Keluar / Retur');
+    final accentColor = isIn
+        ? const Color(0xFF059669)
+        : (isAdjust ? const Color(0xFF4F46E5) : const Color(0xFFDC2626));
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 38,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    move.productName ?? 'Produk #${move.productId}',
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: accentColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    '${move.quantityDelta >= 0 ? '+${move.quantityDelta}' : '${move.quantityDelta}'} pcs',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: accentColor),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            const Divider(height: 1),
+            const SizedBox(height: 12),
+            _detailRow('Jenis Mutasi', typeLabel),
+            _detailRow('Waktu', DateHelper.formatEpochMs(move.createdAtEpochMs)),
+            _detailRow('Petugas', move.userName ?? 'Sistem'),
+            if (move.supplierName != null && move.supplierName!.isNotEmpty)
+              _detailRow('Supplier', move.supplierName!),
+            if (move.referenceNo != null && move.referenceNo!.isNotEmpty)
+              _detailRow('No. Referensi', move.referenceNo!),
+            _detailRow('Catatan', move.note ?? '-'),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _detailRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 110,
+            child: Text(label, style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600)),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Susun item menjadi list gabungan header tanggal + card mutasi
+  List<_TimelineEntry> _buildTimelineEntries(List<StockMovement> list) {
+    final entries = <_TimelineEntry>[];
+    String? lastKey;
+    for (final m in list) {
+      final key = _dateGroupKey(m.createdAtEpochMs);
+      if (key != lastKey) {
+        entries.add(_TimelineEntry.header(_formatDateHeader(m.createdAtEpochMs)));
+        lastKey = key;
+      }
+      entries.add(_TimelineEntry.item(m));
+    }
+    return entries;
+  }
+
   @override
   Widget build(BuildContext context) {
     final filtered = _filteredMovements;
+    final timeline = _buildTimelineEntries(filtered);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
@@ -286,7 +426,7 @@ class GudangInboundTabState extends State<GudangInboundTab> {
 
           // ── SEARCH BAR & FILTER MUTASI ────────────────────────────────
           Container(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
             color: Colors.white,
             child: Column(
               children: [
@@ -297,7 +437,7 @@ class GudangInboundTabState extends State<GudangInboundTab> {
                         controller: _searchController,
                         onChanged: (val) => setState(() => _searchQuery = val.trim()),
                         decoration: InputDecoration(
-                          hintText: 'Cari produk, supplier, atau nomor dokumen...',
+                          hintText: 'Cari produk, supplier, petugas, atau ref...',
                           hintStyle: TextStyle(fontSize: 12.5, color: Colors.grey.shade400),
                           prefixIcon: const Icon(Icons.search_rounded, size: 20, color: Color(0xFF9E9E9E)),
                           suffixIcon: _searchQuery.isNotEmpty
@@ -320,7 +460,6 @@ class GudangInboundTabState extends State<GudangInboundTab> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    // Shortcut Cepat Pilih Tanggal & Jam
                     Tooltip(
                       message: 'Filter Tanggal & Jam',
                       child: InkWell(
@@ -353,11 +492,11 @@ class GudangInboundTabState extends State<GudangInboundTab> {
                     children: [
                       _buildFilterChip('Semua Mutasi', 'ALL', _primaryOrange),
                       const SizedBox(width: 8),
-                      _buildFilterChip('Masuk (IN)', 'IN', Colors.green.shade700),
+                      _buildFilterChip('Masuk (IN)', 'IN', const Color(0xFF059669)),
                       const SizedBox(width: 8),
-                      _buildFilterChip('Keluar / Retur (OUT)', 'OUT', Colors.red.shade700),
+                      _buildFilterChip('Keluar / Retur (OUT)', 'OUT', const Color(0xFFDC2626)),
                       const SizedBox(width: 8),
-                      _buildFilterChip('Opname (ADJUST)', 'ADJUST', Colors.blueGrey.shade700),
+                      _buildFilterChip('Opname (ADJUST)', 'ADJUST', const Color(0xFF4F46E5)),
                     ],
                   ),
                 ),
@@ -366,7 +505,7 @@ class GudangInboundTabState extends State<GudangInboundTab> {
           ),
           const Divider(height: 1),
 
-          // ── DAFTAR MUTASI STOK ─────────────────────────────────────────
+          // ── DAFTAR RIWAYAT STOK GROUPED BY TANGGAL ─────────────────────
           Expanded(
             child: _isLoading
                 ? ListView.builder(
@@ -389,133 +528,152 @@ class GudangInboundTabState extends State<GudangInboundTab> {
                     : RefreshIndicator(
                         color: _primaryOrange,
                         onRefresh: _loadMovements,
-                        child: ListView.separated(
-                          padding: const EdgeInsets.all(16),
-                          itemCount: filtered.length,
-                          separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        child: ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                          itemCount: timeline.length,
                           itemBuilder: (context, index) {
-                            final move = filtered[index];
-                            final isIn = move.isIn;
-                            final isAdjust = move.isAdjust;
+                            final entry = timeline[index];
+                            if (entry.headerTitle != null) {
+                              return Padding(
+                                padding: EdgeInsets.only(top: index == 0 ? 2 : 14, bottom: 8, left: 2),
+                                child: Text(
+                                  entry.headerTitle!,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF475569),
+                                  ),
+                                ),
+                              );
+                            }
 
-                            return Container(
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: Colors.grey.shade200),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.03),
-                                    blurRadius: 6,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ],
-                              ),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  CircleAvatar(
-                                    radius: 20,
-                                    backgroundColor: isIn
-                                        ? Colors.green.shade50
-                                        : isAdjust
-                                            ? Colors.blueGrey.shade50
-                                            : Colors.red.shade50,
-                                    child: Icon(
-                                      isIn
-                                          ? Icons.arrow_downward_rounded
-                                          : isAdjust
-                                              ? Icons.tune_rounded
-                                              : Icons.arrow_upward_rounded,
-                                      color: isIn
-                                          ? Colors.green.shade700
-                                          : isAdjust
-                                              ? Colors.blueGrey.shade700
-                                              : Colors.red.shade700,
-                                      size: 20,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            Expanded(
-                                              child: Text(
-                                                move.productName ?? 'Produk ID #${move.productId}',
-                                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ),
-                                            Text(
-                                              move.quantityDelta >= 0 ? '+${move.quantityDelta}' : '${move.quantityDelta}',
-                                              style: TextStyle(
-                                                fontWeight: FontWeight.w900,
-                                                fontSize: 15,
-                                                color: isIn
-                                                    ? Colors.green.shade800
-                                                    : isAdjust
-                                                        ? Colors.blueGrey.shade800
-                                                        : Colors.red.shade800,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 3),
-                                        Text(
-                                          move.note ?? (isIn ? 'Pemasukan stok' : 'Koreksi stok opname'),
-                                          style: TextStyle(fontSize: 11.5, color: Colors.grey.shade700),
-                                        ),
-                                        if (move.supplierName != null && move.supplierName!.isNotEmpty) ...[
-                                          const SizedBox(height: 5),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
-                                            decoration: BoxDecoration(
-                                              color: const Color(0xFFF3F4F6),
-                                              borderRadius: BorderRadius.circular(6),
-                                              border: Border.all(color: const Color(0xFFE5E7EB)),
-                                            ),
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                const Icon(Icons.business_outlined, size: 11, color: Color(0xFF4B5563)),
-                                                const SizedBox(width: 4),
-                                                Text(
-                                                  move.supplierName!,
-                                                  style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF374151)),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ],
-                                        if (move.referenceNo != null && move.referenceNo!.isNotEmpty) ...[
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            'Ref: ${move.referenceNo}',
-                                            style: const TextStyle(fontSize: 10.5, color: Color(0xFF6B7280), fontStyle: FontStyle.italic),
-                                          ),
-                                        ],
-                                        const SizedBox(height: 5),
-                                        Text(
-                                          DateHelper.formatEpochMs(move.createdAtEpochMs),
-                                          style: TextStyle(fontSize: 10, color: Colors.grey.shade400),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
+                            final move = entry.movement!;
+                            return _buildMovementCard(move);
                           },
                         ),
                       ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildMovementCard(StockMovement move) {
+    final isIn = move.isIn;
+    final isAdjust = move.isAdjust;
+
+    final Color bgCircle;
+    final Color iconColor;
+    final Color qtyColor;
+    final IconData iconData;
+
+    if (isIn) {
+      bgCircle = const Color(0xFFD1FAE5);
+      iconColor = const Color(0xFF059669);
+      qtyColor = const Color(0xFF059669);
+      iconData = Icons.arrow_downward_rounded;
+    } else if (isAdjust) {
+      bgCircle = const Color(0xFFE0E7FF);
+      iconColor = const Color(0xFF4F46E5);
+      qtyColor = const Color(0xFF4338CA);
+      iconData = Icons.sync_rounded;
+    } else {
+      bgCircle = const Color(0xFFFEE2E2);
+      iconColor = const Color(0xFFDC2626);
+      qtyColor = const Color(0xFFDC2626);
+      iconData = Icons.arrow_upward_rounded;
+    }
+
+    final actor = (move.userName != null && move.userName!.trim().isNotEmpty)
+        ? move.userName!.trim()
+        : (move.supplierName != null && move.supplierName!.trim().isNotEmpty
+            ? move.supplierName!.trim()
+            : 'Sistem');
+    final timeStr = _formatTimeOnly(move.createdAtEpochMs);
+    final refLine = (move.referenceNo != null && move.referenceNo!.trim().isNotEmpty)
+        ? move.referenceNo!.trim()
+        : ((move.note != null && move.note!.trim().isNotEmpty) ? move.note!.trim() : '#MOV-${move.id}');
+    final deltaStr = move.quantityDelta >= 0 ? '+${move.quantityDelta} pcs' : '${move.quantityDelta} pcs';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 9),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.025),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => _showMovementDetail(move),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              CircleAvatar(
+                radius: 20,
+                backgroundColor: bgCircle,
+                child: Icon(iconData, color: iconColor, size: 19),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      move.productName ?? 'Produk #${move.productId}',
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF0F172A),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '$actor • $timeStr',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: Color(0xFF64748B),
+                        fontWeight: FontWeight.w500,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      refLine,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontFamily: 'monospace',
+                        color: Color(0xFF64748B),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                deltaStr,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
+                  color: qtyColor,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -532,4 +690,12 @@ class GudangInboundTabState extends State<GudangInboundTab> {
       onSelected: (_) => setState(() => _selectedType = value),
     );
   }
+}
+
+class _TimelineEntry {
+  final String? headerTitle;
+  final StockMovement? movement;
+
+  const _TimelineEntry.header(this.headerTitle) : movement = null;
+  const _TimelineEntry.item(this.movement) : headerTitle = null;
 }
