@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/utils/date_helper.dart';
 import '../../core/widgets/app_skeleton.dart';
+import '../../core/widgets/app_toast.dart';
 import '../../core/widgets/empty_data_view.dart';
 import '../../models/member.dart';
 import '../../services/member_service.dart';
@@ -111,23 +112,11 @@ class _GudangMembersPageState extends State<GudangMembersPage> {
               final result = await _memberService.deleteMember(member.id);
               if (mounted) {
                 if (result['success'] == true) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(result['message'] ?? 'Anggota berhasil dihapus'),
-                      backgroundColor: const Color(0xFFE65100),
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
+                  AppToast.deleted(context, result['message'] ?? 'Anggota berhasil dihapus');
                   _loadMembers();
                 } else {
                   setState(() => _isLoading = false);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(result['message'] ?? 'Gagal menghapus anggota'),
-                      backgroundColor: Colors.red.shade700,
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
+                  AppToast.error(context, result['message'] ?? 'Gagal menghapus anggota');
                 }
               }
             },

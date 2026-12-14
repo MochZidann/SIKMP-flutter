@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../../../models/product.dart';
 import '../../../services/gudang_service.dart';
 
@@ -56,12 +57,7 @@ class _StockAdjustDialogState extends State<StockAdjustDialog> {
 
     final newStock = int.tryParse(_stockController.text.trim());
     if (newStock == null || newStock < 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Nominal stok fisik tidak valid (minimal 0)'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      AppToast.error(context, 'Nominal stok fisik tidak valid (minimal 0)');
       return;
     }
 
@@ -78,21 +74,9 @@ class _StockAdjustDialogState extends State<StockAdjustDialog> {
       if (res['success'] == true) {
         Navigator.pop(context);
         widget.onStockUpdated();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(res['message'] ?? 'Penyesuaian stok berhasil disimpan'),
-            backgroundColor: const Color(0xFF2563EB),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        AppToast.updated(context, res['message'] ?? 'Penyesuaian stok berhasil disimpan');
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(res['message'] ?? 'Gagal menyesuaikan stok'),
-            backgroundColor: Colors.red.shade700,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        AppToast.error(context, res['message'] ?? 'Gagal menyesuaikan stok');
       }
     }
   }

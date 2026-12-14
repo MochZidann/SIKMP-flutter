@@ -21,12 +21,12 @@ class ReturnDetailSheet extends StatelessWidget {
     const primaryKasir = Color(0xFFD32F2F);
 
     return Container(
-      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.88),
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.72),
       decoration: const BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -34,7 +34,7 @@ class ReturnDetailSheet extends StatelessWidget {
           // Drag handle
           Center(
             child: Container(
-              width: 44,
+              width: 40,
               height: 4,
               decoration: BoxDecoration(
                 color: Colors.grey.shade300,
@@ -42,7 +42,7 @@ class ReturnDetailSheet extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
 
           // Header
           Row(
@@ -79,11 +79,11 @@ class ReturnDetailSheet extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           const Divider(height: 1),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
 
-          Expanded(
+          Flexible(
             child: SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -213,7 +213,7 @@ class ReturnDetailSheet extends StatelessWidget {
                       ),
                     ),
                   ],
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 10),
                 ],
               ),
             ),

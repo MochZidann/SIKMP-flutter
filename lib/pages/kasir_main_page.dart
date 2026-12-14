@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../core/widgets/barcode_scanner_sheet.dart';
+import '../core/widgets/smooth_animations.dart';
 import 'pos/pos_page.dart';
 import 'tabs/dashboard_tab.dart';
 import 'tabs/penjualan_tab.dart';
@@ -38,15 +39,27 @@ class _KasirMainPageState extends State<KasirMainPage> {
     _returKey.currentState?.reload();
   }
 
+  DateTime? _lastPosReloadAt;
+  DateTime? _lastProdukReloadAt;
+
   void _onTabTapped(int index) {
     if (_currentIndex == index) return;
     setState(() {
       _currentIndex = index;
     });
+    final now = DateTime.now();
     if (index == 2) {
-      _produkKey.currentState?.reload();
+      if (_lastProdukReloadAt == null ||
+          now.difference(_lastProdukReloadAt!) > const Duration(seconds: 20)) {
+        _lastProdukReloadAt = now;
+        _produkKey.currentState?.reload();
+      }
     } else if (index == 1) {
-      _posKey.currentState?.reloadProducts();
+      if (_lastPosReloadAt == null ||
+          now.difference(_lastPosReloadAt!) > const Duration(seconds: 20)) {
+        _lastPosReloadAt = now;
+        _posKey.currentState?.reloadProducts();
+      }
     }
   }
 
@@ -80,7 +93,7 @@ class _KasirMainPageState extends State<KasirMainPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       resizeToAvoidBottomInset: false,
-      body: IndexedStack(
+      body: SmoothIndexedStack(
         index: _currentIndex,
         children: [
           DashboardTab(key: _dashboardKey, onNavigateTab: _onTabTapped),
@@ -118,19 +131,15 @@ class _KasirMainPageState extends State<KasirMainPage> {
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: Colors.white,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.07),
-              blurRadius: 10,
-              offset: const Offset(0, -3),
-            ),
-          ],
+          border: Border(top: BorderSide(color: Colors.grey.shade200)),
         ),
         child: NavigationBarTheme(
           data: NavigationBarThemeData(
             height: 64,
+            elevation: 0,
             backgroundColor: Colors.white,
-            indicatorColor: const Color(0xFFD32F2F).withValues(alpha: 0.12),
+            surfaceTintColor: Colors.transparent,
+            indicatorColor: Colors.transparent,
             labelTextStyle: WidgetStateProperty.resolveWith<TextStyle>((states) {
               if (states.contains(WidgetState.selected)) {
                 return const TextStyle(
@@ -161,6 +170,7 @@ class _KasirMainPageState extends State<KasirMainPage> {
           child: NavigationBar(
             selectedIndex: _currentIndex,
             onDestinationSelected: _onTabTapped,
+            animationDuration: const Duration(milliseconds: 160),
             destinations: const [
               NavigationDestination(
                 icon: Icon(Icons.dashboard_outlined),

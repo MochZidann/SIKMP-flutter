@@ -4,6 +4,7 @@ import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/date_helper.dart';
 import '../../../core/widgets/app_skeleton.dart';
 import '../../../core/widgets/empty_data_view.dart';
+import '../../../core/widgets/smooth_animations.dart';
 import '../../../models/owner_models.dart';
 import '../../../services/owner_service.dart';
 import '../../pos/receipt_webview_page.dart';
@@ -305,57 +306,52 @@ class _OwnerSalesTabState extends State<OwnerSalesTab> {
       children: [
         _buildHeaderAndFilterBar(),
         Expanded(
-          child: _isLoading
-              ? const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: SkeletonDashboard(hasBanner: false),
-                )
-              : _errorMessage != null || _salesData == null
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.receipt_long_rounded, size: 56, color: Colors.grey.shade400),
-                            const SizedBox(height: 12),
-                            Text(
-                              _errorMessage ?? 'Data penjualan tidak tersedia',
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(fontSize: 13, color: Colors.black87),
-                            ),
-                            const SizedBox(height: 14),
-                            ElevatedButton.icon(
-                              onPressed: _loadSalesData,
-                              icon: const Icon(Icons.refresh_rounded, size: 18),
-                              label: const Text('Coba Lagi'),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: _ownerTeal,
-                                foregroundColor: Colors.white,
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 240),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            child: _isLoading
+                ? const Padding(
+                    key: ValueKey('sales_loading'),
+                    padding: EdgeInsets.all(16),
+                    child: SkeletonDashboard(hasBanner: false),
+                  )
+                : _errorMessage != null || _salesData == null
+                    ? Center(
+                        key: const ValueKey('sales_error'),
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.receipt_long_rounded, size: 56, color: Colors.grey.shade400),
+                              const SizedBox(height: 12),
+                              Text(
+                                _errorMessage ?? 'Data penjualan tidak tersedia',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(fontSize: 13, color: Colors.black87),
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: 14),
+                              ElevatedButton.icon(
+                                onPressed: _loadSalesData,
+                                icon: const Icon(Icons.refresh_rounded, size: 18),
+                                label: const Text('Coba Lagi'),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: _ownerTeal,
+                                  foregroundColor: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
+                      )
+                    : RefreshIndicator(
+                        key: const ValueKey('sales_loaded'),
+                        onRefresh: _loadSalesData,
+                        color: _ownerTeal,
+                        child: _buildVirtualizedSalesScroll(),
                       ),
-                    )
-                  : RefreshIndicator(
-                      onRefresh: _loadSalesData,
-                      color: _ownerTeal,
-                      child: SingleChildScrollView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _buildKpiGrid(_salesData!),
-                            const SizedBox(height: 16),
-                            _buildCashierPerformance(_salesData!.cashierPerformance),
-                            const SizedBox(height: 16),
-                            _buildSalesHistorySection(),
-                          ],
-                        ),
-                      ),
-                    ),
+          ),
         ),
       ],
     );
@@ -695,9 +691,57 @@ class _OwnerSalesTabState extends State<OwnerSalesTab> {
     );
   }
 
-  Widget _buildSalesHistorySection() {
+  Widget _buildVirtualizedSalesScroll() {
     final filtered = _filteredSales;
 
+    return CustomScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SmoothEntrance(child: _buildKpiGrid(_salesData!)),
+                const SizedBox(height: 16),
+                SmoothEntrance(
+                  duration: const Duration(milliseconds: 300),
+                  child: _buildCashierPerformance(_salesData!.cashierPerformance),
+                ),
+                const SizedBox(height: 16),
+                _buildSalesHistoryHeader(filtered.length),
+              ],
+            ),
+          ),
+        ),
+        if (filtered.isEmpty)
+          const SliverPadding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 24),
+            sliver: SliverToBoxAdapter(
+              child: EmptyDataView(
+                icon: Icons.receipt_long_rounded,
+                title: 'Tidak Ada Transaksi',
+                subtitle: 'Belum ada penjualan yang sesuai dengan filter atau kata kunci Anda.',
+              ),
+            ),
+          )
+        else
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+            sliver: SliverList.separated(
+              itemCount: filtered.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
+              itemBuilder: (context, index) {
+                return _buildSaleItemCard(filtered[index]);
+              },
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildSalesHistoryHeader(int count) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -715,7 +759,7 @@ class _OwnerSalesTabState extends State<OwnerSalesTab> {
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
-                '${filtered.length} Data',
+                '$count Data',
                 style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _ownerTeal),
               ),
             ),
@@ -760,119 +804,112 @@ class _OwnerSalesTabState extends State<OwnerSalesTab> {
             ),
           ),
         ),
-        const SizedBox(height: 10),
-        if (filtered.isEmpty)
-          const EmptyDataView(
-            icon: Icons.receipt_long_rounded,
-            title: 'Tidak Ada Transaksi',
-            subtitle: 'Belum ada penjualan yang sesuai dengan filter atau kata kunci Anda.',
-          )
-        else
-          ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: filtered.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 8),
-            itemBuilder: (context, index) {
-              final s = filtered[index];
-              final isQris = s.paymentMethod.toUpperCase() == 'QRIS';
-              return InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: () => ReceiptWebViewPage.open(
-                  context,
-                  transactionId: s.transactionId,
-                ),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      ],
+    );
+  }
+
+  Widget _buildSaleItemCard(OwnerRecentSaleItem s) {
+    final isQris = s.paymentMethod.toUpperCase() == 'QRIS';
+    void onTap() => ReceiptWebViewPage.open(
+          context,
+          transactionId: s.transactionId,
+        );
+
+    return RepaintBoundary(
+      child: SmoothTapScale(
+        onTap: onTap,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.grey.shade200),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.grey.shade200),
+                    color: isQris ? const Color(0xFFEFF6FF) : _ownerTealLight,
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Row(
+                  child: Icon(
+                    isQris ? Icons.qr_code_2_rounded : Icons.payments_outlined,
+                    color: isQris ? const Color(0xFF1D4ED8) : _ownerTeal,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: isQris ? const Color(0xFFEFF6FF) : _ownerTealLight,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Icon(
-                          isQris ? Icons.qr_code_2_rounded : Icons.payments_outlined,
-                          color: isQris ? const Color(0xFF1D4ED8) : _ownerTeal,
-                          size: 20,
+                      Text(
+                        s.transactionId,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF0F172A),
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              s.transactionId,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF0F172A),
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '${s.cashierName} • ${s.itemCount} item',
-                              style: TextStyle(fontSize: 11.5, color: Colors.grey.shade700),
-                            ),
-                            Text(
-                              DateHelper.formatEpochMs(s.createdAtEpochMs),
-                              style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
-                            ),
-                          ],
-                        ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${s.cashierName} • ${s.itemCount} item',
+                        style: TextStyle(fontSize: 11.5, color: Colors.grey.shade700),
                       ),
-                      const SizedBox(width: 8),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            formatRupiah(s.total),
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.bold,
-                              color: _ownerTeal,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: isQris ? const Color(0xFFEFF6FF) : const Color(0xFFECFDF5),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  s.paymentMethod.toUpperCase(),
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    color: isQris ? const Color(0xFF1D4ED8) : const Color(0xFF047857),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Icon(Icons.print_outlined, size: 15, color: Colors.grey.shade500),
-                            ],
-                          ),
-                        ],
+                      Text(
+                        DateHelper.formatEpochMs(s.createdAtEpochMs),
+                        style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
                       ),
                     ],
                   ),
                 ),
-              );
-            },
+                const SizedBox(width: 8),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      formatRupiah(s.total),
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.bold,
+                        color: _ownerTeal,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: isQris ? const Color(0xFFEFF6FF) : const Color(0xFFECFDF5),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            s.paymentMethod.toUpperCase(),
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: isQris ? const Color(0xFF1D4ED8) : const Color(0xFF047857),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Icon(Icons.print_outlined, size: 15, color: Colors.grey.shade500),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-      ],
+        ),
+      ),
     );
   }
 }

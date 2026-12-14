@@ -1,4 +1,29 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+
+/// Satu Ticker bersama untuk seluruh skeleton di layar agar menghemat CPU/GPU.
+class _SharedShimmerClock {
+  static final ValueNotifier<double> progress = ValueNotifier<double>(0.0);
+  static Ticker? _ticker;
+  static int _refCount = 0;
+
+  static void retain() {
+    _refCount++;
+    _ticker ??= Ticker((elapsed) {
+      const periodMs = 1400;
+      progress.value = (elapsed.inMilliseconds % periodMs) / periodMs;
+    })..start();
+  }
+
+  static void release() {
+    _refCount = (_refCount - 1).clamp(0, 1 << 30);
+    if (_refCount == 0) {
+      _ticker?.stop();
+      _ticker?.dispose();
+      _ticker = null;
+    }
+  }
+}
 
 /// Komponen dasar shimmer animasi lembut untuk placeholder loading.
 class AppSkeleton extends StatefulWidget {
@@ -30,53 +55,48 @@ class AppSkeleton extends StatefulWidget {
   State<AppSkeleton> createState() => _AppSkeletonState();
 }
 
-class _AppSkeletonState extends State<AppSkeleton>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-
+class _AppSkeletonState extends State<AppSkeleton> {
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1400),
-    )..repeat();
+    _SharedShimmerClock.retain();
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _SharedShimmerClock.release();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        final progress = _controller.value;
-        return Container(
-          width: widget.width,
-          height: widget.height,
-          margin: widget.margin,
-          decoration: BoxDecoration(
-            shape: widget.shape,
-            borderRadius: widget.shape == BoxShape.rectangle
-                ? BorderRadius.circular(widget.borderRadius)
-                : null,
-            gradient: LinearGradient(
-              begin: Alignment(-2.2 + (4.4 * progress), -0.2),
-              end: Alignment(-1.0 + (4.4 * progress), 0.2),
-              stops: const [0.0, 0.5, 1.0],
-              colors: const [
-                Color(0xFFEBEBEB),
-                Color(0xFFF7F7F7),
-                Color(0xFFEBEBEB),
-              ],
+    return RepaintBoundary(
+      child: ValueListenableBuilder<double>(
+        valueListenable: _SharedShimmerClock.progress,
+        builder: (context, progress, child) {
+          return Container(
+            width: widget.width,
+            height: widget.height,
+            margin: widget.margin,
+            decoration: BoxDecoration(
+              shape: widget.shape,
+              borderRadius: widget.shape == BoxShape.rectangle
+                  ? BorderRadius.circular(widget.borderRadius)
+                  : null,
+              gradient: LinearGradient(
+                begin: Alignment(-2.2 + (4.4 * progress), -0.2),
+                end: Alignment(-1.0 + (4.4 * progress), 0.2),
+                stops: const [0.0, 0.5, 1.0],
+                colors: const [
+                  Color(0xFFEBEBEB),
+                  Color(0xFFF7F7F7),
+                  Color(0xFFEBEBEB),
+                ],
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }

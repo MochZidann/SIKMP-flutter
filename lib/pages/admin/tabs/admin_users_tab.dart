@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/widgets/app_skeleton.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/empty_data_view.dart';
 import '../../../models/auth_user.dart';
 import '../../../services/admin_service.dart';
@@ -95,19 +96,9 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
               if (mounted) {
                 if (res['success'] == true) {
                   _loadUsers();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(res['message'] ?? 'Status berhasil diubah'),
-                      backgroundColor: Colors.green.shade700,
-                    ),
-                  );
+                  AppToast.updated(context, res['message'] ?? 'Status akun berhasil diubah');
                 } else {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(res['message'] ?? 'Gagal mengubah status akun'),
-                      backgroundColor: Colors.red.shade700,
-                    ),
-                  );
+                  AppToast.error(context, res['message'] ?? 'Gagal mengubah status akun');
                 }
               }
             },
@@ -170,19 +161,9 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
               );
               if (mounted) {
                 if (res['success'] == true) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(res['message'] ?? 'Password berhasil di-reset'),
-                      backgroundColor: Colors.green.shade700,
-                    ),
-                  );
+                  AppToast.updated(context, res['message'] ?? 'Password berhasil di-reset');
                 } else {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(res['message'] ?? 'Gagal reset password'),
-                      backgroundColor: Colors.red.shade700,
-                    ),
-                  );
+                  AppToast.error(context, res['message'] ?? 'Gagal reset password');
                 }
               }
             },
@@ -214,13 +195,9 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
               if (mounted) {
                 if (success) {
                   _loadUsers();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('User @${user.username} berhasil dihapus')),
-                  );
+                  AppToast.deleted(context, 'User @${user.username} berhasil dihapus');
                 } else {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Gagal menghapus user')),
-                  );
+                  AppToast.error(context, 'Gagal menghapus user');
                 }
               }
             },

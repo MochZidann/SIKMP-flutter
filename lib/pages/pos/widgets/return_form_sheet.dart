@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../core/utils/currency_formatter.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/barcode_scanner_sheet.dart';
 import '../../../services/return_service.dart';
 
@@ -126,33 +127,18 @@ class _ReturnFormSheetState extends State<ReturnFormSheet> {
     if (_saleData == null) return;
 
     if (_policyInfo?['is_strict_blocked'] == true) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Transaksi sudah lebih dari 30 hari, retur ditolak oleh sistem.'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      AppToast.error(context, 'Transaksi lebih dari 30 hari, retur ditolak oleh sistem.');
       return;
     }
 
     if (_selectedItemCount == 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Pilih minimal satu barang yang ingin diretur.'),
-          backgroundColor: Colors.orange,
-        ),
-      );
+      AppToast.error(context, 'Pilih minimal satu barang yang ingin diretur.');
       return;
     }
 
     // Cek catatan jika lewat batas normal
     if (_policyInfo?['is_over_normal_policy'] == true && _noteController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Transaksi > 3 hari lalu. Alasan / Catatan pengawas wajib diisi.'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      AppToast.error(context, 'Transaksi > 3 hari lalu. Catatan pengawas wajib diisi.');
       return;
     }
 
@@ -196,21 +182,9 @@ class _ReturnFormSheetState extends State<ReturnFormSheet> {
           msg += ' Poin member disesuaikan (-$pointsDeducted poin).';
         }
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(msg),
-            backgroundColor: const Color(0xFF047857),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        AppToast.added(context, msg);
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(res['message'] ?? 'Gagal memproses retur.'),
-            backgroundColor: Colors.red.shade700,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        AppToast.error(context, res['message'] ?? 'Gagal memproses retur.');
       }
     }
   }
@@ -221,12 +195,12 @@ class _ReturnFormSheetState extends State<ReturnFormSheet> {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
     return Container(
-      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.92),
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.78),
       decoration: const BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
-      padding: EdgeInsets.fromLTRB(20, 16, 20, 16 + bottomInset),
+      padding: EdgeInsets.fromLTRB(16, 12, 16, 14 + bottomInset),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -234,7 +208,7 @@ class _ReturnFormSheetState extends State<ReturnFormSheet> {
           // Drag handle
           Center(
             child: Container(
-              width: 44,
+              width: 40,
               height: 4,
               decoration: BoxDecoration(
                 color: Colors.grey.shade300,
@@ -242,7 +216,7 @@ class _ReturnFormSheetState extends State<ReturnFormSheet> {
               ),
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
 
           // Header
           Row(
@@ -279,9 +253,9 @@ class _ReturnFormSheetState extends State<ReturnFormSheet> {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           const Divider(height: 1),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
 
           // ── STEP 1: PENCARIAN NOTA ─────────────────────────────────────
           Row(
@@ -361,23 +335,27 @@ class _ReturnFormSheetState extends State<ReturnFormSheet> {
           ],
 
           // ── ISI DATA TRANSAKSI & PILIH ITEM ────────────────────────────
-          Expanded(
-            child: _saleData == null
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.search_rounded, size: 48, color: Colors.grey.shade300),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Cari nomor transaksi nota atau scan barcode struk\nuntuk memulai retur barang.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 12.5, color: Colors.grey.shade500),
-                        ),
-                      ],
+          if (_saleData == null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 22),
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.search_rounded, size: 38, color: Colors.grey.shade300),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Cari nomor transaksi nota atau scan barcode struk\nuntuk memulai retur barang.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
                     ),
-                  )
-                : SingleChildScrollView(
+                  ],
+                ),
+              ),
+            )
+          else
+            Flexible(
+              child: SingleChildScrollView(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -668,11 +646,11 @@ class _ReturnFormSheetState extends State<ReturnFormSheet> {
                             border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                           ),
                         ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 12),
                       ],
                     ),
                   ),
-          ),
+            ),
 
           // ── BOTTOM SUMMARY & SUBMIT ───────────────────────────────────
           if (_saleData != null) ...[
@@ -786,14 +764,30 @@ class _ReturnFormSheetState extends State<ReturnFormSheet> {
         ),
         child: Row(
           children: [
-            Radio<String>(
-              value: value,
-              groupValue: groupValue,
-              activeColor: const Color(0xFFD32F2F),
-              onChanged: onChanged,
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            Container(
+              width: 18,
+              height: 18,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: isSelected ? const Color(0xFFD32F2F) : Colors.grey.shade400,
+                  width: 2,
+                ),
+              ),
+              child: isSelected
+                  ? Center(
+                      child: Container(
+                        width: 9,
+                        height: 9,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFD32F2F),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    )
+                  : null,
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: 8),
             Expanded(
               child: Text(
                 title,

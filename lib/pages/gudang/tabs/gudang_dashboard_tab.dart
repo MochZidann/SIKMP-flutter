@@ -565,7 +565,7 @@ class GudangDashboardTabState extends State<GudangDashboardTab> {
                                 ),
                                 const SizedBox(height: 1),
                                 const Text(
-                                  '5 stok teratas paling kritis',
+                                  '4 stok teratas paling kritis',
                                   style: TextStyle(fontSize: 11, color: Colors.grey),
                                 ),
                               ],
@@ -626,90 +626,64 @@ class GudangDashboardTabState extends State<GudangDashboardTab> {
                     ListView.separated(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
-                      itemCount: displayedRestocks.length,
+                      itemCount: displayedRestocks.take(4).length,
                       separatorBuilder: (_, _) => const Divider(height: 1, indent: 16, endIndent: 16),
                       itemBuilder: (context, idx) {
                         final item = displayedRestocks[idx];
-                        final deficit = item.minimumStock - item.stock;
                         final isCritical = item.stock <= 0;
+                        final statusColor = isCritical ? Colors.red.shade700 : Colors.amber.shade900;
 
                         return Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                           child: Row(
                             children: [
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: statusColor,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
                               Expanded(
-                                flex: 4,
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
                                       item.name,
                                       style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w700,
                                         color: Color(0xFF1E293B),
                                       ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      '#${item.barcode ?? '-'}  •  Min: ${item.minimumStock} unit',
-                                      style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                                    const SizedBox(height: 4),
+                                    Row(
+                                      children: [
+                                        Text(
+                                          isCritical ? 'Stok Habis' : 'Sisa ${item.stock} unit',
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: statusColor,
+                                          ),
+                                        ),
+                                        Text(
+                                          '  •  Min. ${item.minimumStock} unit',
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            color: Colors.grey.shade600,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ],
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              // Stok & Defisit
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        '${item.stock}',
-                                        style: TextStyle(
-                                          fontSize: 13.5,
-                                          fontWeight: FontWeight.w900,
-                                          color: isCritical ? Colors.red.shade700 : Colors.amber.shade900,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        '(-$deficit)',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.bold,
-                                          color: Colors.red.shade700,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                                    decoration: BoxDecoration(
-                                      color: isCritical ? Colors.red.shade50 : Colors.amber.shade50,
-                                      borderRadius: BorderRadius.circular(6),
-                                      border: Border.all(
-                                        color: isCritical ? Colors.red.shade200 : Colors.amber.shade200,
-                                      ),
-                                    ),
-                                    child: Text(
-                                      isCritical ? 'Habis' : 'Kritis',
-                                      style: TextStyle(
-                                        fontSize: 9.5,
-                                        fontWeight: FontWeight.bold,
-                                        color: isCritical ? Colors.red.shade700 : Colors.amber.shade900,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(width: 10),
-                              // Quick Restock Button
+                              const SizedBox(width: 12),
                               InkWell(
                                 onTap: () {
                                   StockInDialog.show(
@@ -720,15 +694,15 @@ class GudangDashboardTabState extends State<GudangDashboardTab> {
                                 },
                                 borderRadius: BorderRadius.circular(8),
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                                   decoration: BoxDecoration(
                                     color: const Color(0xFFE65100).withValues(alpha: 0.1),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: const Text(
-                                    '+ Restock',
+                                    '+ Stok',
                                     style: TextStyle(
-                                      fontSize: 11,
+                                      fontSize: 11.5,
                                       fontWeight: FontWeight.bold,
                                       color: Color(0xFFE65100),
                                     ),

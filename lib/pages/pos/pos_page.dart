@@ -39,7 +39,7 @@ class PosPageState extends State<PosPage> {
 
   /// Memuat ulang daftar produk dari server untuk sinkronisasi eksternal
   Future<void> reloadProducts() async {
-    await _loadProducts();
+    await _loadProducts(silent: _products.isNotEmpty);
   }
 
   @override
@@ -48,8 +48,10 @@ class PosPageState extends State<PosPage> {
     _loadProducts();
   }
 
-  Future<void> _loadProducts() async {
-    setState(() => _isLoadingProducts = true);
+  Future<void> _loadProducts({bool silent = false}) async {
+    if (!silent) {
+      setState(() => _isLoadingProducts = true);
+    }
     final prods = await _posService.getProducts();
     if (mounted) {
       setState(() {

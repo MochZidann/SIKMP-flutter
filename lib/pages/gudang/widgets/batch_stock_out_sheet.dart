@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/barcode_scanner_sheet.dart';
 import '../../../models/product.dart';
 import '../../../models/supplier.dart';
@@ -323,13 +324,7 @@ class _BatchStockOutSheetState extends State<BatchStockOutSheet> {
     if (res['success'] == true) {
       Navigator.pop(context);
       widget.onSuccess();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(res['message'] ?? 'Pengeluaran / retur masal berhasil disimpan'),
-          backgroundColor: _primaryRose,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      AppToast.deleted(context, res['message'] ?? 'Pengeluaran / retur masal berhasil disimpan');
     } else {
       setState(() {
         _errorMessage = res['message']?.toString() ?? 'Gagal menyimpan pengeluaran masal.';

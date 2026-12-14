@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'core/config/api_config.dart';
+import 'core/widgets/smooth_animations.dart';
 import 'pages/splash/splash_page.dart';
 import 'services/fcm_service.dart';
 import 'services/sound_service.dart';
@@ -46,7 +47,17 @@ class KopdesApp extends StatelessWidget {
           surface: Colors.white,
         ),
         useMaterial3: true,
+        splashFactory: InkRipple.splashFactory,
         scaffoldBackgroundColor: const Color(0xFFF8F9FA),
+        pageTransitionsTheme: const PageTransitionsTheme(
+          builders: {
+            TargetPlatform.android: SmoothPageTransitionsBuilder(),
+            TargetPlatform.iOS: SmoothPageTransitionsBuilder(),
+            TargetPlatform.windows: SmoothPageTransitionsBuilder(),
+            TargetPlatform.linux: SmoothPageTransitionsBuilder(),
+            TargetPlatform.macOS: SmoothPageTransitionsBuilder(),
+          },
+        ),
         dialogTheme: const DialogThemeData(
           backgroundColor: Colors.white,
           surfaceTintColor: Colors.transparent,

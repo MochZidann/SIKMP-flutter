@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/widgets/app_top_bar_title.dart';
+import '../../core/widgets/smooth_animations.dart';
 import '../../services/auth_service.dart';
 import '../ai/ai_assistant_page.dart';
 import '../common/koperasi_map_page.dart';
@@ -32,7 +33,10 @@ class _GudangMainPageState extends State<GudangMainPage> {
     _currentIndex = widget.initialIndex;
   }
 
+  final Map<int, DateTime> _lastTabReloadAt = {};
+
   void _syncAllStockTabs() {
+    _lastTabReloadAt.clear();
     _dashboardKey.currentState?.reload();
     _stockKey.currentState?.reload();
     _inboundKey.currentState?.reload();
@@ -43,6 +47,12 @@ class _GudangMainPageState extends State<GudangMainPage> {
     setState(() {
       _currentIndex = index;
     });
+    final now = DateTime.now();
+    final last = _lastTabReloadAt[index];
+    if (last != null && now.difference(last) < const Duration(seconds: 20)) {
+      return;
+    }
+    _lastTabReloadAt[index] = now;
     if (index == 0) {
       _dashboardKey.currentState?.reload();
     } else if (index == 1) {
@@ -336,7 +346,7 @@ class _GudangMainPageState extends State<GudangMainPage> {
             ),
         ],
       ),
-      body: IndexedStack(
+      body: SmoothIndexedStack(
         index: _currentIndex,
         children: [
           GudangDashboardTab(key: _dashboardKey, onNavigateTab: _onTabTapped),

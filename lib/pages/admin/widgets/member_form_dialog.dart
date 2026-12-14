@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../../../models/member.dart';
 import '../../../services/member_service.dart';
 
@@ -97,21 +98,14 @@ class _MemberFormDialogState extends State<MemberFormDialog> {
         if (savedMember != null) {
           widget.onMemberSaved?.call(savedMember);
         }
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(result['message'] ?? (_isEdit ? 'Data anggota berhasil diperbarui' : 'Anggota baru berhasil ditambahkan')),
-            backgroundColor: widget.primaryColor,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        final msg = result['message'] ?? (_isEdit ? 'Data anggota berhasil diperbarui' : 'Anggota baru berhasil ditambahkan');
+        if (_isEdit) {
+          AppToast.updated(context, msg);
+        } else {
+          AppToast.added(context, msg);
+        }
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(result['message'] ?? 'Gagal memproses data anggota'),
-            backgroundColor: Colors.red.shade700,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        AppToast.error(context, result['message'] ?? 'Gagal memproses data anggota');
       }
     }
   }

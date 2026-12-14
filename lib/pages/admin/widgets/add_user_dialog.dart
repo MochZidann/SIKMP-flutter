@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../../../services/admin_service.dart';
 
 class AddUserDialog extends StatefulWidget {
@@ -58,21 +59,9 @@ class _AddUserDialogState extends State<AddUserDialog> {
       if (success) {
         Navigator.pop(context);
         widget.onUserAdded();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Pengguna baru berhasil ditambahkan!'),
-            backgroundColor: Color(0xFF2E7D32),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        AppToast.added(context, 'Pengguna baru berhasil ditambahkan!');
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Gagal menambahkan pengguna. Coba username lain.'),
-            backgroundColor: Colors.red.shade700,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        AppToast.error(context, 'Gagal menambahkan pengguna. Coba username lain.');
       }
     }
   }

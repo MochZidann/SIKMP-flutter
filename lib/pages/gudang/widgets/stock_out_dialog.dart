@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../../../models/product.dart';
 import '../../../models/product_supplier_item.dart';
 import '../../../services/gudang_service.dart';
@@ -118,32 +119,17 @@ class _StockOutDialogState extends State<StockOutDialog> {
 
     final qty = int.tryParse(_qtyController.text.trim());
     if (qty == null || qty <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Jumlah barang keluar minimal 1 unit'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      AppToast.error(context, 'Jumlah barang keluar minimal 1 unit');
       return;
     }
 
     if (qty > widget.product.stock) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Stok tidak mencukupi! Maksimal: ${widget.product.stock} unit'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      AppToast.error(context, 'Stok tidak mencukupi! Maksimal: ${widget.product.stock} unit');
       return;
     }
 
     if (_selectedSupplierId != null && qty > _selectedSupplierLimit) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Jumlah melebihi sisa pasokan rekanan ($_selectedSupplierLimit unit)'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      AppToast.error(context, 'Jumlah melebihi sisa pasokan rekanan ($_selectedSupplierLimit unit)');
       return;
     }
 
@@ -162,21 +148,9 @@ class _StockOutDialogState extends State<StockOutDialog> {
       if (res['success'] == true) {
         Navigator.pop(context);
         widget.onStockUpdated();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(res['message'] ?? 'Barang keluar berhasil dicatat'),
-            backgroundColor: const Color(0xFFE11D48),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        AppToast.deleted(context, res['message'] ?? 'Barang keluar berhasil dicatat');
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(res['message'] ?? 'Gagal mencatat barang keluar'),
-            backgroundColor: Colors.red.shade700,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        AppToast.error(context, res['message'] ?? 'Gagal mencatat barang keluar');
       }
     }
   }

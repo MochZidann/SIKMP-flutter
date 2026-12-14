@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import '../../core/widgets/app_toast.dart';
 import '../../services/map_service.dart';
 
 /// Halaman Peta OpenStreetMaps untuk lokasi Koperasi, Supplier, dan Polyline rute menuju Koperasi.
@@ -193,13 +194,11 @@ class _KoperasiMapPageState extends State<KoperasiMapPage> {
                   Navigator.pop(ctx);
                   final ok = await _mapService.updateKoperasiLocation(point);
                   if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(ok ? 'Titik lokasi Koperasi diperbarui.' : 'Gagal memperbarui titik Koperasi.'),
-                    ),
-                  );
                   if (ok) {
+                    AppToast.updated(context, 'Titik lokasi Koperasi diperbarui');
                     _loadLocations(keepSelectedSupplierId: selected?.id);
+                  } else {
+                    AppToast.error(context, 'Gagal memperbarui titik Koperasi');
                   }
                 },
               ),
@@ -221,13 +220,11 @@ class _KoperasiMapPageState extends State<KoperasiMapPage> {
                     Navigator.pop(ctx);
                     final ok = await _mapService.updateSupplierLocation(selected.id, point);
                     if (!mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(ok ? 'Lokasi ${selected.name} diperbarui.' : 'Gagal memperbarui lokasi supplier.'),
-                      ),
-                    );
                     if (ok) {
+                      AppToast.updated(context, 'Lokasi ${selected.name} diperbarui');
                       _loadLocations(keepSelectedSupplierId: selected.id);
+                    } else {
+                      AppToast.error(context, 'Gagal memperbarui lokasi supplier');
                     }
                   },
                 ),
@@ -305,8 +302,9 @@ class _KoperasiMapPageState extends State<KoperasiMapPage> {
                 )
               : Stack(
                   children: [
-                    FlutterMap(
-                      mapController: _mapController,
+                    RepaintBoundary(
+                      child: FlutterMap(
+                        mapController: _mapController,
                       options: MapOptions(
                         initialCenter: _koperasi!.latLng,
                         initialZoom: 13.5,
@@ -443,6 +441,7 @@ class _KoperasiMapPageState extends State<KoperasiMapPage> {
                         ),
                       ],
                     ),
+                    ),
                     // Info Tip Atas
                     if (widget.allowEditLocation)
                       Positioned(
@@ -470,7 +469,10 @@ class _KoperasiMapPageState extends State<KoperasiMapPage> {
                       bottom: 12,
                       child: SafeArea(
                         top: false,
-                        child: Container(
+                        child: AnimatedSize(
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOutCubic,
+                          child: Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             color: Colors.white,
@@ -574,6 +576,7 @@ class _KoperasiMapPageState extends State<KoperasiMapPage> {
                                 ),
                             ],
                           ),
+                        ),
                         ),
                       ),
                     ),

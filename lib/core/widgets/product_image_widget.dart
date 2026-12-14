@@ -127,42 +127,55 @@ class ProductImageWidget extends StatelessWidget {
     final int? memCacheWidth = effectiveWidth.isFinite ? (effectiveWidth * 2.5).toInt().clamp(60, 600) : null;
     final int? memCacheHeight = effectiveHeight.isFinite ? (effectiveHeight * 2.5).toInt().clamp(60, 600) : null;
 
-    return ClipRRect(
-      borderRadius: radius,
-      child: Container(
-        width: effectiveWidth,
-        height: effectiveHeight,
-        color: catColor.withValues(alpha: 0.08),
-        child: Image.network(
-          url,
+    return RepaintBoundary(
+      child: ClipRRect(
+        borderRadius: radius,
+        child: Container(
           width: effectiveWidth,
           height: effectiveHeight,
-          cacheWidth: memCacheWidth,
-          cacheHeight: memCacheHeight,
-          fit: fit,
-          loadingBuilder: (context, child, loadingProgress) {
-            if (loadingProgress == null) return child;
-            return Container(
-              width: effectiveWidth,
-              height: effectiveHeight,
-              color: Colors.grey.shade100,
-              child: Center(
-                child: SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    value: loadingProgress.expectedTotalBytes != null
-                        ? loadingProgress.cumulativeBytesLoaded /
-                            loadingProgress.expectedTotalBytes!
-                        : null,
-                    color: catColor,
+          color: catColor.withValues(alpha: 0.08),
+          child: Image.network(
+            url,
+            width: effectiveWidth,
+            height: effectiveHeight,
+            cacheWidth: memCacheWidth,
+            cacheHeight: memCacheHeight,
+            fit: fit,
+            gaplessPlayback: true,
+            filterQuality: FilterQuality.medium,
+            frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+              if (wasSynchronouslyLoaded) return child;
+              return AnimatedOpacity(
+                opacity: frame != null ? 1.0 : 0.0,
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                child: child,
+              );
+            },
+            loadingBuilder: (context, child, loadingProgress) {
+              if (loadingProgress == null) return child;
+              return Container(
+                width: effectiveWidth,
+                height: effectiveHeight,
+                color: Colors.grey.shade100,
+                child: Center(
+                  child: SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      value: loadingProgress.expectedTotalBytes != null
+                          ? loadingProgress.cumulativeBytesLoaded /
+                              loadingProgress.expectedTotalBytes!
+                          : null,
+                      color: catColor,
+                    ),
                   ),
                 ),
-              ),
-            );
-          },
-          errorBuilder: (context, error, stackTrace) => effectivePlaceholder,
+              );
+            },
+            errorBuilder: (context, error, stackTrace) => effectivePlaceholder,
+          ),
         ),
       ),
     );

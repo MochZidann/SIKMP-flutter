@@ -238,6 +238,28 @@ class PenjualanTabState extends State<PenjualanTab> {
     }
   }
 
+  String _formatDateOnlyIndonesian(DateTime date) {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+      'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
+    ];
+    final day = date.day.toString().padLeft(2, '0');
+    final month = months[date.month - 1];
+    return '$day $month ${date.year}';
+  }
+
+  String _buildDateSectionLabel(DateTime date) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = today.subtract(const Duration(days: 1));
+    final target = DateTime(date.year, date.month, date.day);
+    final dateStr = _formatDateOnlyIndonesian(date);
+
+    if (target == today) return 'Hari Ini — $dateStr';
+    if (target == yesterday) return 'Kemarin — $dateStr';
+    return dateStr;
+  }
+
   String _formatDateTimeIndonesian(DateTime date) {
     const months = [
       'Jan',
@@ -794,13 +816,22 @@ class PenjualanTabState extends State<PenjualanTab> {
                           itemCount: _sales.length,
                           itemBuilder: (context, index) {
                             final sale = _sales[index];
-                            final dateStr =
-                                DateFormat('dd/MM HH:mm').format(
-                              DateTime.fromMillisecondsSinceEpoch(
-                                  sale.createdAtEpochMs),
+                            final saleDt = DateTime.fromMillisecondsSinceEpoch(
+                              sale.createdAtEpochMs,
                             );
+                            final dateStr = _formatDateTimeIndonesian(saleDt);
 
-                            return Container(
+                            final showDateHeader = index == 0 ||
+                                (() {
+                                  final prevDt = DateTime.fromMillisecondsSinceEpoch(
+                                    _sales[index - 1].createdAtEpochMs,
+                                  );
+                                  return prevDt.year != saleDt.year ||
+                                      prevDt.month != saleDt.month ||
+                                      prevDt.day != saleDt.day;
+                                })();
+
+                            final tile = Container(
                               margin: const EdgeInsets.only(bottom: 10),
                               decoration: BoxDecoration(
                                 color: Colors.white,
@@ -898,6 +929,39 @@ class PenjualanTabState extends State<PenjualanTab> {
                             ),
                           ),
                         );
+
+                            if (!showDateHeader) return tile;
+
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Padding(
+                                  padding: EdgeInsets.only(
+                                    top: index == 0 ? 0 : 8,
+                                    bottom: 8,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.calendar_today_rounded,
+                                        size: 13,
+                                        color: Color(0xFFD32F2F),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        _buildDateSectionLabel(saleDt),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.grey.shade700,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                tile,
+                              ],
+                            );
                       },
                       ),
                     ),

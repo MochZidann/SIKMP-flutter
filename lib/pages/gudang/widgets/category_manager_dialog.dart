@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/utils/category_helper.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../../../services/gudang_service.dart';
 
 class CategoryManagerDialog extends StatefulWidget {
@@ -95,15 +96,12 @@ class _CategoryManagerDialogState extends State<CategoryManagerDialog> {
 
               final res = await _gudangService.createCategory(name);
               if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(res['message'] ?? (res['success'] ? 'Kategori berhasil ditambahkan' : 'Gagal')),
-                    backgroundColor: res['success'] ? Colors.green.shade700 : Colors.red.shade700,
-                  ),
-                );
                 if (res['success'] == true) {
+                  AppToast.added(context, res['message'] ?? 'Kategori berhasil ditambahkan');
                   _loadCategories();
                   widget.onCategoriesChanged();
+                } else {
+                  AppToast.error(context, res['message'] ?? 'Gagal menambahkan kategori');
                 }
               }
             },
@@ -155,15 +153,12 @@ class _CategoryManagerDialogState extends State<CategoryManagerDialog> {
 
               final res = await _gudangService.updateCategory(id, newName);
               if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(res['message'] ?? (res['success'] ? 'Kategori berhasil diperbarui' : 'Gagal')),
-                    backgroundColor: res['success'] ? Colors.green.shade700 : Colors.red.shade700,
-                  ),
-                );
                 if (res['success'] == true) {
+                  AppToast.updated(context, res['message'] ?? 'Kategori berhasil diperbarui');
                   _loadCategories();
                   widget.onCategoriesChanged();
+                } else {
+                  AppToast.error(context, res['message'] ?? 'Gagal memperbarui kategori');
                 }
               }
             },
@@ -204,15 +199,12 @@ class _CategoryManagerDialogState extends State<CategoryManagerDialog> {
                 Navigator.pop(ctx);
                 final res = await _gudangService.deleteCategory(id);
                 if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(res['message'] ?? (res['success'] ? 'Kategori berhasil dihapus' : 'Gagal')),
-                      backgroundColor: res['success'] ? Colors.green.shade700 : Colors.red.shade700,
-                    ),
-                  );
                   if (res['success'] == true) {
+                    AppToast.deleted(context, res['message'] ?? 'Kategori berhasil dihapus');
                     _loadCategories();
                     widget.onCategoriesChanged();
+                  } else {
+                    AppToast.error(context, res['message'] ?? 'Gagal menghapus kategori');
                   }
                 }
               },

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'smooth_animations.dart';
 
 class MetricCard extends StatelessWidget {
   final String title;
@@ -20,7 +21,10 @@ class MetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
+    return RepaintBoundary(
+      child: SmoothTapScale(
+        onTap: onTap,
+        child: Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
@@ -108,6 +112,8 @@ class MetricCard extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
         ),
       ),
     );

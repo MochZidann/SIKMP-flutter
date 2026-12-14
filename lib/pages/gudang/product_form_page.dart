@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../core/widgets/app_toast.dart';
 import '../../core/widgets/barcode_scanner_sheet.dart';
 import '../../core/widgets/product_image_widget.dart';
 import '../../models/product.dart';
@@ -418,21 +419,18 @@ class _ProductFormPageState extends State<ProductFormPage> {
       setState(() => _isSaving = false);
       if (result['success'] == true) {
         Navigator.pop(context);
-        final baseMsg = result['message'] ?? 'Berhasil disimpan';
+        final baseMsg = result['message'] ?? (widget.product != null ? 'Produk berhasil diperbarui' : 'Produk berhasil disimpan');
         final successMsg = uploadedSupabaseUrl != null
-            ? '$baseMsg (Foto terunggah ke Supabase Storage)'
+            ? '$baseMsg (Foto terunggah)'
             : baseMsg;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(successMsg), backgroundColor: Colors.green.shade700),
-        );
+        if (widget.product != null) {
+          AppToast.updated(context, successMsg);
+        } else {
+          AppToast.added(context, successMsg);
+        }
         widget.onProductSaved?.call();
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(result['message'] ?? 'Gagal menyimpan barang'),
-            backgroundColor: Colors.red.shade700,
-          ),
-        );
+        AppToast.error(context, result['message'] ?? 'Gagal menyimpan barang');
       }
     }
   }

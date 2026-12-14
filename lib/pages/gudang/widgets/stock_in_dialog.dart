@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../../../models/product.dart';
 import '../../../models/supplier.dart';
 import '../../../services/gudang_service.dart';
@@ -94,12 +95,7 @@ class _StockInDialogState extends State<StockInDialog> {
 
     final qty = int.tryParse(_qtyController.text.trim());
     if (qty == null || qty <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Jumlah barang masuk minimal 1 unit'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      AppToast.error(context, 'Jumlah barang masuk minimal 1 unit');
       return;
     }
 
@@ -118,21 +114,9 @@ class _StockInDialogState extends State<StockInDialog> {
       if (res['success'] == true) {
         Navigator.pop(context);
         widget.onStockUpdated();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(res['message'] ?? 'Stok masuk berhasil dicatat'),
-            backgroundColor: const Color(0xFF059669),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        AppToast.added(context, res['message'] ?? 'Stok masuk berhasil dicatat');
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(res['message'] ?? 'Gagal mencatat stok masuk'),
-            backgroundColor: Colors.red.shade700,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        AppToast.error(context, res['message'] ?? 'Gagal mencatat stok masuk');
       }
     }
   }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../../../models/supplier.dart';
 import '../../../services/supplier_service.dart';
 
@@ -101,21 +102,14 @@ class _SupplierFormDialogState extends State<SupplierFormDialog> {
       if (result['success'] == true) {
         Navigator.pop(context);
         widget.onSaved();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(result['message'] ?? (_isEdit ? 'Supplier berhasil diperbarui' : 'Supplier berhasil ditambahkan')),
-            backgroundColor: const Color(0xFFE65100),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        final msg = result['message'] ?? (_isEdit ? 'Supplier berhasil diperbarui' : 'Supplier berhasil ditambahkan');
+        if (_isEdit) {
+          AppToast.updated(context, msg);
+        } else {
+          AppToast.added(context, msg);
+        }
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(result['message'] ?? 'Gagal memproses supplier'),
-            backgroundColor: Colors.red.shade700,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        AppToast.error(context, result['message'] ?? 'Gagal memproses supplier');
       }
     }
   }

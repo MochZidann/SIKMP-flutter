@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/widgets/app_top_bar_title.dart';
+import '../../core/widgets/smooth_animations.dart';
 import '../../services/auth_service.dart';
 import '../ai/ai_assistant_page.dart';
 import '../login_page.dart';
@@ -88,7 +89,7 @@ class _AdminMainPageState extends State<AdminMainPage> {
           ),
         ],
       ),
-      body: IndexedStack(
+      body: SmoothIndexedStack(
         index: _currentIndex,
         children: [
           AdminDashboardTab(onNavigateTab: _onTabTapped),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/widgets/app_skeleton.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/barcode_scanner_sheet.dart';
 import '../../../core/widgets/empty_data_view.dart';
 import '../../../models/product.dart';
@@ -160,20 +161,9 @@ class GudangStockTabState extends State<GudangStockTab> {
                     SupabaseService.cleanOldProductImages(productName: product.name);
                   }
                   _loadData();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(result['message'] ?? 'Barang berhasil dihapus'),
-                      backgroundColor: Colors.green.shade700,
-                    ),
-                  );
+                  AppToast.deleted(context, result['message'] ?? 'Barang berhasil dihapus');
                 } else {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(result['message'] ?? 'Gagal menghapus barang'),
-                      backgroundColor: Colors.red.shade700,
-                      duration: const Duration(seconds: 4),
-                    ),
-                  );
+                  AppToast.error(context, result['message'] ?? 'Gagal menghapus barang');
                 }
               }
             },

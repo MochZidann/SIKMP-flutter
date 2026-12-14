@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/widgets/app_skeleton.dart';
 import '../../../core/widgets/empty_data_view.dart';
+import '../../../core/widgets/smooth_animations.dart';
 import '../../../models/owner_models.dart';
 import '../../../services/owner_service.dart';
 
@@ -121,16 +122,40 @@ class _OwnerInventoryTabState extends State<OwnerInventoryTab> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildCompactSummaryCard(data),
+            SmoothEntrance(child: _buildCompactSummaryCard(data)),
             const SizedBox(height: 12),
             _buildSegmentedSelector(data),
             const SizedBox(height: 12),
-            if (_selectedSection == 0)
-              _buildLowStockSection(data.lowStockProducts)
-            else if (_selectedSection == 1)
-              _buildDeadStockSection(data.deadStockProducts, data.deadStockValue)
-            else
-              _buildCategorySection(data.assetByCategory),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) {
+                return FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, 0.02),
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: child,
+                  ),
+                );
+              },
+              child: KeyedSubtree(
+                key: ValueKey<int>(_selectedSection),
+                child: AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child: _selectedSection == 0
+                      ? _buildLowStockSection(data.lowStockProducts)
+                      : (_selectedSection == 1
+                          ? _buildDeadStockSection(data.deadStockProducts, data.deadStockValue)
+                          : _buildCategorySection(data.assetByCategory)),
+                ),
+              ),
+            ),
           ],
         ),
       ),

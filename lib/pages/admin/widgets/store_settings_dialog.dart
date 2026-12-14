@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../../../models/store_setting.dart';
 import '../../../services/admin_service.dart';
 import '../../../services/auth_service.dart';
@@ -93,20 +94,10 @@ class _StoreSettingsDialogState extends State<StoreSettingsDialog> {
       setState(() => _isSaving = false);
       if (result['success'] == true) {
         Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(result['message'] ?? 'Pengaturan toko berhasil diperbarui'),
-            backgroundColor: Colors.green.shade700,
-          ),
-        );
+        AppToast.updated(context, result['message'] ?? 'Pengaturan toko berhasil diperbarui');
         widget.onSaved?.call();
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(result['message'] ?? 'Gagal menyimpan pengaturan'),
-            backgroundColor: Colors.red.shade700,
-          ),
-        );
+        AppToast.error(context, result['message'] ?? 'Gagal menyimpan pengaturan');
       }
     }
   }

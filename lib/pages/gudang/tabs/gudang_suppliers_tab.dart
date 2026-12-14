@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/widgets/app_skeleton.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/empty_data_view.dart';
 import '../../../models/supplier.dart';
 import '../../../services/supplier_service.dart';
@@ -183,23 +184,11 @@ class _GudangSuppliersTabState extends State<GudangSuppliersTab> {
               final result = await _supplierService.deleteSupplier(supplier.id);
               if (mounted) {
                 if (result['success'] == true) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(result['message'] ?? 'Supplier berhasil dihapus'),
-                      backgroundColor: const Color(0xFFE65100),
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
+                  AppToast.deleted(context, result['message'] ?? 'Supplier berhasil dihapus');
                   _loadSuppliers();
                 } else {
                   setState(() => _isLoading = false);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(result['message'] ?? 'Gagal menghapus supplier'),
-                      backgroundColor: Colors.red.shade700,
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
+                  AppToast.error(context, result['message'] ?? 'Gagal menghapus supplier');
                 }
               }
             },

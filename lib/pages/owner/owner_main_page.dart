@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/widgets/app_top_bar_title.dart';
+import '../../core/widgets/smooth_animations.dart';
 import '../../services/auth_service.dart';
 import '../ai/ai_assistant_page.dart';
 import '../common/koperasi_map_page.dart';
@@ -98,7 +99,7 @@ class _OwnerMainPageState extends State<OwnerMainPage> {
           ),
         ],
       ),
-      body: IndexedStack(
+      body: SmoothIndexedStack(
         index: _currentIndex,
         children: [
           OwnerDashboardTab(onNavigateTab: _onTabTapped),
